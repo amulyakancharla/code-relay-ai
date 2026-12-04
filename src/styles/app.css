@@ -225,6 +225,35 @@ textarea {
   border-top: 1px solid var(--ivory-muted);
 }
 
+.step-nav-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.live-session-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  background: var(--mint-100);
+  border: 1px solid var(--mint-300);
+  color: var(--mint-700);
+  font-size: 0.78rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mint-700);
+  flex-shrink: 0;
+}
+
 .step-list {
   list-style: none;
   margin: 0;
@@ -857,6 +886,80 @@ textarea {
   min-height: 96px;
 }
 
+.worker-session-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid var(--ivory-muted);
+}
+
+.session-bar-label {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--indigo-700);
+}
+
+.session-input {
+  flex: 1 1 120px;
+  min-width: 110px;
+  min-height: 38px;
+  padding: 6px 11px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--ivory-border);
+  background: var(--ivory-canvas);
+  color: var(--indigo-900);
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.session-input:focus {
+  border-color: var(--lavender-700);
+  background: var(--ivory-surface);
+}
+
+.footer-session-controls {
+  margin-top: 8px;
+  display: flex;
+  justify-content: center;
+}
+
+.footer-session-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.footer-link-btn {
+  background: transparent;
+  border: none;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  color: var(--lavender-700);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.footer-link-btn:hover {
+  color: var(--indigo-900);
+}
+
+.footer-session-form {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 100%;
+}
+
 .message-text {
   margin: 0;
   font-size: 1rem;
@@ -883,6 +986,13 @@ textarea {
   font-size: 0.78rem;
   font-weight: 700;
   color: var(--indigo-600);
+  padding: 2px 4px 0;
+}
+
+.receipt-confirmed-tag {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--mint-700);
   padding: 2px 4px 0;
 }
 

@@ -19,12 +19,17 @@ Mobile-first visitor communication web app for Deaf visitors at a support centre
 
 ```bash
 npm install
-npm run dev
-npm run build
-npm run preview
+npm run relay   # Starts the minimal in-memory live relay on http://127.0.0.1:8787
+npm run dev     # Or npm run build && npm run preview (proxies /api to 127.0.0.1:8787)
 ```
 
-Append `?relay=` to the preview URL to test send and reply failure states using `createMockRelayService`:
+### Live Two-Tab Session
+With `npm run relay` and `npm run preview` (or `npm run dev`) running, open both tabs on the same session ID (e.g. `desk-1`):
+- Visitor: `/?session=desk-1`
+- Support Worker Desk: `/worker?session=desk-1`
+
+### Standalone Mock Previews
+Append `?relay=` to `/` (without `?session=`) to test mock send/reply failure states using `createMockRelayService`:
 
 - Normal reply (default): `/`
 - Immediate send failure (stays on Review with draft preserved): `/?relay=send-error`

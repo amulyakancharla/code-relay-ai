@@ -10,6 +10,7 @@ interface HeaderProps {
   t: Translations;
   activeStep: FlowStep;
   messageCount: number;
+  liveSessionId?: string;
   onChangeLocale: (locale: Locale) => void;
   onOpenThread: () => void;
   onGoHome: () => void;
@@ -20,6 +21,7 @@ export function Header({
   t,
   activeStep,
   messageCount,
+  liveSessionId,
   onChangeLocale,
   onOpenThread,
   onGoHome,
@@ -90,18 +92,27 @@ export function Header({
           </li>
         </ol>
 
-        {messageCount > 0 && activeStep !== 'exchange' && (
-          <button
-            type="button"
-            className="thread-jump-btn"
-            onClick={onOpenThread}
-          >
-            <ChatIcon className="icon icon-sm" />
-            <span>
-              {t.viewThreadButton} ({messageCount})
+        <div className="step-nav-end">
+          {liveSessionId && (
+            <span className="live-session-pill">
+              <span className="live-dot" aria-hidden="true" />
+              <span>{t.session.liveBadge(liveSessionId)}</span>
             </span>
-          </button>
-        )}
+          )}
+
+          {messageCount > 0 && activeStep !== 'exchange' && (
+            <button
+              type="button"
+              className="thread-jump-btn"
+              onClick={onOpenThread}
+            >
+              <ChatIcon className="icon icon-sm" />
+              <span>
+                {t.viewThreadButton} ({messageCount})
+              </span>
+            </button>
+          )}
+        </div>
       </nav>
     </header>
   );

@@ -6,6 +6,10 @@ import { MessageExchange } from './components/MessageExchange';
 import { ReviewView } from './components/ReviewView';
 import { VISUAL_PROMPTS } from './data/prompts';
 import { TRANSLATIONS } from './data/translations';
+import {
+  createClientMessageId,
+  normalizeSessionId,
+} from './services/liveRelayService';
 import { mockRelayService } from './services/mockRelayService';
 import { mockSignCameraService } from './services/mockSignCameraService';
 import type {
@@ -20,6 +24,57 @@ import type {
 interface AppProps {
   relayAdapter?: SupportRelayAdapter;
   cameraAdapter?: SignCameraAdapter;
+}
+
+function upsertMessage(
+  list: ConversationMessage[],
+  incoming: ConversationMessage,
+): ConversationMessage[] {
+  const existingIndex = list.findIndex(
+    (item) =>
+      item.id === incoming.id ||
+      (Boolean(incoming.clientMessageId) &&
+        item.clientMessageId === incoming.clientMessageId),
+  );
+
+  if (existingIndex === -1) {
+    return [...list, incoming];
+  }
+
+  const existing = list[existingIndex];
+  const merged: ConversationMessage = {
+    ...existing,
+    ...incoming,
+    deliveryStatus:
+      existing.deliveryStatus === 'replied'
+        ? 'replied'
+        : (incoming.deliveryStatus ?? existing.deliveryStatus),
+  };
+
+  const next = [...list];
+  next[existingIndex] = merged;
+  return next;
+}
+
+function hydrateLiveSnapshot(
+  rawMessages: ConversationMessage[],
+): { messages: ConversationMessage[]; pendingIds: string[] } {
+  const lastWorkerIndex = rawMessages.reduce(
+    (acc, msg, index) => (msg.sender === 'support-worker' ? index : acc),
+    -1,
+  );
+
+  const pendingIds: string[] = [];
+  const messages = rawMessages.map((msg, index) => {
+    if (msg.sender !== 'visitor') return msg;
+    if (index > lastWorkerIndex) {
+      pendingIds.push(msg.id);
+      return { ...msg, deliveryStatus: 'received' as const };
+    }
+    return { ...msg, deliveryStatus: 'replied' as const };
+  });
+
+  return { messages, pendingIds };
 }
 
 export function App({
@@ -38,6 +93,10 @@ export function App({
   const [focusTarget, setFocusTarget] = useState<
     'none' | 'composer' | 'prompts'
   >('none');
+  const [showSessionForm, setShowSessionForm] = useState(false);
+  const [sessionCodeInput, setSessionCodeInput] = useState(
+    relayAdapter.sessionId ?? 'desk-1',
+  );
 
   // Synchronous double-tap lock preventing duplicate sends in the same event turn
   const isSendingRef = useRef(false);
@@ -45,10 +104,57 @@ export function App({
   const sessionEpochRef = useRef(0);
 
   const t = TRANSLATIONS[locale];
+  const liveSessionId =
+    relayAdapter.mode === 'live' ? relayAdapter.sessionId : undefined;
 
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
+
+  // Subscribe to live session events when connected to the local relay backend
+  useEffect(() => {
+    if (!relayAdapter.subscribe) return undefined;
+
+    const unsubscribe = relayAdapter.subscribe({
+      onSnapshot(snapshotMessages) {
+        const hydrated = hydrateLiveSnapshot(snapshotMessages);
+        setMessages(hydrated.messages);
+        setPendingReplyIds(hydrated.pendingIds);
+      },
+      onMessage(incoming) {
+        if (incoming.sender === 'support-worker') {
+          setMessages((prev) => {
+            const marked = prev.map((msg) =>
+              msg.sender === 'visitor' &&
+              (msg.deliveryStatus === 'received' ||
+                msg.deliveryStatus === 'awaiting-reply')
+                ? { ...msg, deliveryStatus: 'replied' as const }
+                : msg,
+            );
+            return upsertMessage(marked, incoming);
+          });
+          setPendingReplyIds([]);
+          return;
+        }
+
+        // Visitor message echoed over SSE: upsert without duplicating
+        const receivedVisitorMsg: ConversationMessage = {
+          ...incoming,
+          deliveryStatus: 'received',
+        };
+        setMessages((prev) => upsertMessage(prev, receivedVisitorMsg));
+        setPendingReplyIds((prev) =>
+          prev.includes(incoming.id) ? prev : [...prev, incoming.id],
+        );
+      },
+      onReset() {
+        setMessages([]);
+        setPendingReplyIds([]);
+      },
+    });
+
+    return unsubscribe;
+  }, [relayAdapter]);
 
   // Release send lock whenever the user leaves Review (new draft opens cleanly)
   useEffect(() => {
@@ -96,6 +202,7 @@ export function App({
         source: 'prompt',
         promptId: prompt.id,
         originalText: promptText,
+        clientMessageId: createClientMessageId('visitor'),
       });
       setStep('review');
     },
@@ -111,6 +218,7 @@ export function App({
     setDraft({
       text: cleaned,
       source: 'typed',
+      clientMessageId: createClientMessageId('visitor'),
     });
     setStep('review');
   }, [typedText]);
@@ -123,6 +231,7 @@ export function App({
       text: failedMessage.text,
       source: failedMessage.source ?? 'typed',
       promptId: failedMessage.promptId,
+      clientMessageId: createClientMessageId('visitor'),
     });
     setStep('review');
   }, []);
@@ -135,9 +244,12 @@ export function App({
     setHasSendError(false);
 
     const currentEpoch = sessionEpochRef.current;
+    const clientMessageId =
+      draft.clientMessageId ?? createClientMessageId('visitor');
 
     let outgoing: ConversationMessage;
-    let replyPromise: Promise<ConversationMessage>;
+    let receiptPromise: Promise<ConversationMessage> | undefined;
+    let replyPromise: Promise<ConversationMessage> | undefined;
 
     try {
       const result = relayAdapter.sendVisitorMessage({
@@ -145,11 +257,10 @@ export function App({
         locale,
         source: draft.source,
         promptId: draft.promptId,
+        clientMessageId,
       });
-      outgoing = {
-        ...result.outgoing,
-        deliveryStatus: 'awaiting-reply',
-      };
+      outgoing = result.outgoing;
+      receiptPromise = result.receiptPromise;
       replyPromise = result.replyPromise;
     } catch {
       // Immediate send failure: stay on Review, keep the full editable draft, let visitor retry
@@ -159,16 +270,53 @@ export function App({
       return;
     }
 
-    const outgoingId = outgoing.id;
+    // Live relay flow: Event 1 = server receipt; Event 2 = worker reply via SSE
+    if (receiptPromise) {
+      receiptPromise
+        .then((confirmedOutgoing) => {
+          if (sessionEpochRef.current !== currentEpoch) return;
 
-    setMessages((prev) => [...prev, outgoing]);
+          setMessages((prev) =>
+            upsertMessage(prev, {
+              ...confirmedOutgoing,
+              deliveryStatus: 'received',
+            }),
+          );
+          setPendingReplyIds((prev) =>
+            prev.includes(confirmedOutgoing.id)
+              ? prev
+              : [...prev, confirmedOutgoing.id],
+          );
+          setDraft(null);
+          setTypedText('');
+          setStep('exchange');
+        })
+        .catch(() => {
+          if (sessionEpochRef.current !== currentEpoch) return;
+
+          // Server receipt failed: stay on Review, preserve full draft & same clientMessageId for idempotent retry
+          isSendingRef.current = false;
+          setIsSending(false);
+          setHasSendError(true);
+        });
+      return;
+    }
+
+    // Mock adapter flow: send started synchronously, wait for simulated replyPromise
+    const outgoingWithStatus: ConversationMessage = {
+      ...outgoing,
+      deliveryStatus: 'awaiting-reply',
+    };
+    const outgoingId = outgoingWithStatus.id;
+
+    setMessages((prev) => [...prev, outgoingWithStatus]);
     setPendingReplyIds((prev) => [...prev, outgoingId]);
     setDraft(null);
     setTypedText('');
     setStep('exchange');
 
     replyPromise
-      .then((reply) => {
+      ?.then((reply) => {
         if (sessionEpochRef.current !== currentEpoch) return;
 
         setPendingReplyIds((prev) => prev.filter((id) => id !== outgoingId));
@@ -208,11 +356,22 @@ export function App({
     setComposeMode('prompts');
     setStep('compose');
     setFocusTarget('prompts');
-  }, []);
+
+    void relayAdapter.resetSession?.().catch(() => {
+      // Local state is already cleared even if backend reset fails
+    });
+  }, [relayAdapter]);
 
   const handleFocusHandled = useCallback(() => {
     setFocusTarget('none');
   }, []);
+
+  const handleJoinSessionSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    const cleaned = normalizeSessionId(sessionCodeInput);
+    if (!cleaned) return;
+    window.location.assign(`/?session=${encodeURIComponent(cleaned)}`);
+  };
 
   return (
     <div className="app-shell">
@@ -226,6 +385,7 @@ export function App({
           t={t}
           activeStep={step}
           messageCount={messages.length}
+          liveSessionId={liveSessionId}
           onChangeLocale={handleChangeLocale}
           onOpenThread={() => setStep('exchange')}
           onGoHome={() => {
@@ -258,7 +418,18 @@ export function App({
               isSending={isSending}
               hasSendError={hasSendError}
               onDraftChange={(nextText) => {
-                setDraft((prev) => (prev ? { ...prev, text: nextText } : prev));
+                setDraft((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        text: nextText,
+                        clientMessageId:
+                          nextText !== prev.text
+                            ? createClientMessageId('visitor')
+                            : prev.clientMessageId,
+                      }
+                    : prev,
+                );
               }}
               onBack={() => {
                 if (draft.source === 'typed') {
@@ -319,6 +490,49 @@ export function App({
 
         <footer className="app-footer">
           <p>{t.footerNote}</p>
+
+          <div className="footer-session-controls">
+            {!showSessionForm ? (
+              <div className="footer-session-links">
+                <button
+                  type="button"
+                  className="footer-link-btn"
+                  onClick={() => setShowSessionForm(true)}
+                >
+                  {t.session.joinToggle}
+                </button>
+                {liveSessionId && (
+                  <a className="footer-link-btn" href="/">
+                    {t.session.leaveButton}
+                  </a>
+                )}
+              </div>
+            ) : (
+              <form
+                onSubmit={handleJoinSessionSubmit}
+                className="footer-session-form"
+              >
+                <label htmlFor="visitor-session-input" className="sr-only">
+                  {t.session.inputLabel}
+                </label>
+                <input
+                  id="visitor-session-input"
+                  type="text"
+                  className="session-input"
+                  value={sessionCodeInput}
+                  placeholder={t.session.inputPlaceholder}
+                  onChange={(event) => setSessionCodeInput(event.target.value)}
+                />
+                <button
+                  type="submit"
+                  className="btn btn-secondary btn-sm"
+                  disabled={!normalizeSessionId(sessionCodeInput)}
+                >
+                  {t.session.joinButton}
+                </button>
+              </form>
+            )}
+          </div>
         </footer>
       </div>
     </div>

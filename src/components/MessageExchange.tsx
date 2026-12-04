@@ -95,6 +95,8 @@ export function MessageExchange({
                 const isVisitor = msg.sender === 'visitor';
                 const isFailed =
                   isVisitor && msg.deliveryStatus === 'reply-failed';
+                const isReceived =
+                  isVisitor && msg.deliveryStatus === 'received';
                 const isWaiting =
                   isVisitor &&
                   msg.deliveryStatus === 'awaiting-reply' &&
@@ -126,6 +128,12 @@ export function MessageExchange({
 
                       <p className="message-text">{msg.text}</p>
                     </div>
+
+                    {isReceived && (
+                      <span className="receipt-confirmed-tag">
+                        {t.exchange.receivedAtDeskLabel}
+                      </span>
+                    )}
 
                     {isWaiting && (
                       <span className="message-status-inline">

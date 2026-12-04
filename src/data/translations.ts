@@ -46,6 +46,7 @@ export interface Translations {
     demoReplyLabel: string;
     waitingIndicator: (pendingCount: number) => string;
     messageWaitingLabel: string;
+    receivedAtDeskLabel: string;
     replyFailedStatus: string;
     reviewAgainButton: string;
     quickMessagesButton: string;
@@ -53,6 +54,14 @@ export interface Translations {
     cameraButton: string;
     clearSessionButton: string;
     emptyState: string;
+  };
+  session: {
+    liveBadge: (sessionId: string) => string;
+    joinToggle: string;
+    inputLabel: string;
+    inputPlaceholder: string;
+    joinButton: string;
+    leaveButton: string;
   };
   camera: {
     heading: string;
@@ -121,6 +130,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
           ? `Waiting for ${pendingCount} support worker replies…`
           : 'Waiting for support worker reply…',
       messageWaitingLabel: 'Waiting for reply…',
+      receivedAtDeskLabel: 'Received by desk',
       replyFailedStatus:
         'No reply received. Delivery couldn’t be confirmed—nothing was resent automatically.',
       reviewAgainButton: 'Review to send again',
@@ -129,6 +139,14 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       cameraButton: 'Sign camera · Demo',
       clearSessionButton: 'Start fresh',
       emptyState: 'No messages yet. Pick a quick message or type one to begin.',
+    },
+    session: {
+      liveBadge: (sessionId) => `Live · ${sessionId}`,
+      joinToggle: 'Join live desk session',
+      inputLabel: 'Session code',
+      inputPlaceholder: 'e.g. desk-1',
+      joinButton: 'Join session',
+      leaveButton: 'Use mock demo',
     },
     camera: {
       heading: 'Sign camera · Demo',
@@ -195,6 +213,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
           ? `${pendingCount} उत्तरों की प्रतीक्षा है…`
           : 'सहायता कर्मी के उत्तर की प्रतीक्षा है…',
       messageWaitingLabel: 'उत्तर की प्रतीक्षा है…',
+      receivedAtDeskLabel: 'डेस्क तक पहुँचा',
       replyFailedStatus:
         'कोई उत्तर नहीं मिला। संदेश पहुँचने की पुष्टि नहीं हो सकी—अपने आप दोबारा नहीं भेजा गया।',
       reviewAgainButton: 'दोबारा भेजने के लिए जाँचें',
@@ -203,6 +222,14 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       cameraButton: 'साइन कैमरा · डेमो',
       clearSessionButton: 'नई शुरुआत',
       emptyState: 'अभी कोई संदेश नहीं है। शुरू करने के लिए त्वरित संदेश चुनें या लिखें।',
+    },
+    session: {
+      liveBadge: (sessionId) => `लाइव · ${sessionId}`,
+      joinToggle: 'लाइव डेस्क सत्र से जुड़ें',
+      inputLabel: 'सत्र कोड',
+      inputPlaceholder: 'उदा. desk-1',
+      joinButton: 'सत्र से जुड़ें',
+      leaveButton: 'डेमो मोड पर जाएँ',
     },
     camera: {
       heading: 'साइन कैमरा · डेमो',
