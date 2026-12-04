@@ -14,12 +14,12 @@ export const VISUAL_PROMPTS: VisualPrompt[] = [
       hi: 'मैं आपसे अकेले बात करना चाहता/चाहती हूँ',
     },
     shortHint: {
-      en: 'Request a quiet, private space',
+      en: 'Request a quiet, private room',
       hi: 'शांत और निजी कमरे का अनुरोध करें',
     },
     simulatedReply: {
-      en: 'Of course. Let us move to the private room right beside this desk. Take all the time you need — nobody else will join unless you ask.',
-      hi: 'बिल्कुल। आइए इस डेस्क के ठीक बगल वाले निजी कमरे में चलते हैं। आप आराम से समय लीजिए — आपके कहे बिना कोई और अंदर नहीं आएगा।',
+      en: 'Of course. Let’s step into the private room beside this desk.',
+      hi: 'बिल्कुल। आइए इस डेस्क के बगल वाले निजी कमरे में चलते हैं।',
     },
   },
   {
@@ -35,12 +35,12 @@ export const VISUAL_PROMPTS: VisualPrompt[] = [
       hi: 'मुझे एक दुभाषिए (इंटरप्रेटर) की ज़रूरत है।',
     },
     shortHint: {
-      en: 'Ask for an ISL interpreter',
-      hi: 'भारतीय सांकेतिक भाषा (ISL) दुभाषिए के लिए कहें',
+      en: 'Request an ISL interpreter',
+      hi: 'ISL दुभाषिए के लिए कहें',
     },
     simulatedReply: {
-      en: 'I have requested an Indian Sign Language (ISL) interpreter for you now. While we wait, please feel comfortable writing or choosing cards here.',
-      hi: 'मैंने अभी आपके लिए भारतीय सांकेतिक भाषा (ISL) दुभाषिए का अनुरोध कर दिया है। जब तक वे जुड़ते हैं, आप यहाँ लिखकर या कार्ड चुनकर आराम से बात कर सकते हैं।',
+      en: 'I’m requesting an ISL interpreter for you now. We can write here while we wait.',
+      hi: 'मैं अभी आपके लिए ISL दुभाषिया बुला रहा/रही हूँ। इंतज़ार के दौरान हम यहाँ लिख सकते हैं।',
     },
   },
   {
@@ -56,12 +56,12 @@ export const VISUAL_PROMPTS: VisualPrompt[] = [
       hi: 'कृपया अपना जवाब धीरे-धीरे लिखकर या टाइप करके दें।',
     },
     shortHint: {
-      en: 'Ask staff to use written text',
-      hi: 'कर्मचारी से लिखित उत्तर देने को कहें',
+      en: 'Ask staff to reply in text',
+      hi: 'लिखित उत्तर देने को कहें',
     },
     simulatedReply: {
-      en: 'Yes, I will type everything clearly here so you can read at your own pace. Please let me know if anything is unclear.',
-      hi: 'जी हाँ, मैं सब कुछ यहाँ साफ़-साफ़ टाइप करूँगा/करूँगी ताकि आप अपनी गति से पढ़ सकें। अगर कुछ स्पष्ट न हो तो कृपया बताएँ।',
+      en: 'Sure, I’ll type clearly here so you can read at your own pace.',
+      hi: 'जी हाँ, मैं यहाँ साफ़-साफ़ टाइप करूँगा/करूँगी ताकि आप आराम से पढ़ सकें।',
     },
   },
   {
@@ -77,12 +77,12 @@ export const VISUAL_PROMPTS: VisualPrompt[] = [
       hi: 'मुझे फ़ॉर्म या दस्तावेज़ भरने में मदद चाहिए।',
     },
     shortHint: {
-      en: 'Get step-by-step paperwork support',
-      hi: 'कागज़ी प्रक्रिया में चरण-दर-चरण मदद लें',
+      en: 'Step-by-step paperwork help',
+      hi: 'फ़ॉर्म भरने में मदद लें',
     },
     simulatedReply: {
-      en: 'I would be glad to help with your form step by step. You can show me the page whenever you are ready.',
-      hi: 'मुझे आपके फ़ॉर्म को चरण-दर-चरण भरने में मदद करके खुशी होगी। जब आप तैयार हों, कृपया कागज़ दिखाएँ।',
+      en: 'I’d be glad to help with your form. Show me whenever you’re ready.',
+      hi: 'मुझे फ़ॉर्म में मदद करके खुशी होगी। जब आप तैयार हों, कृपया दिखाएँ।',
     },
   },
   {
@@ -98,12 +98,12 @@ export const VISUAL_PROMPTS: VisualPrompt[] = [
       hi: 'आज यहाँ मेरी अपॉइंटमेंट है।',
     },
     shortHint: {
-      en: 'Let the front desk know you arrived',
-      hi: 'रिसेप्शन को अपने आने की सूचना दें',
+      en: 'Check in at the front desk',
+      hi: 'रिसेप्शन पर चेक-इन करें',
     },
     simulatedReply: {
-      en: 'Welcome! I have noted your arrival. Please share your name or appointment slip whenever you are ready, and I will check your room.',
-      hi: 'स्वागत है! मैंने आपका आगमन दर्ज कर लिया है। जब आप तैयार हों तो कृपया अपना नाम या अपॉइंटमेंट पर्ची दिखाएँ, मैं आपका कमरा देख लेता/लेती हूँ।',
+      en: 'Welcome! Share your name or appointment slip whenever you’re ready.',
+      hi: 'स्वागत है! जब आप तैयार हों, अपना नाम या अपॉइंटमेंट पर्ची दिखाएँ।',
     },
   },
   {
@@ -119,12 +119,12 @@ export const VISUAL_PROMPTS: VisualPrompt[] = [
       hi: 'कृपया थोड़ा रुकें, मुझे एक छोटा विराम चाहिए।',
     },
     shortHint: {
-      en: 'Ask for calm space with no rush',
-      hi: 'बिना जल्दबाज़ी के थोड़ा समय माँगें',
+      en: 'Take a pause with no rush',
+      hi: 'बिना जल्दबाज़ी के थोड़ा रुकें',
     },
     simulatedReply: {
-      en: 'Take all the time you need. There is no rush at all — tap or send a message whenever you feel ready to continue.',
-      hi: 'आप पूरा समय लीजिए। कोई जल्दबाज़ी नहीं है — जब आप फिर से बात करने के लिए तैयार हों, तब संदेश भेजें।',
+      en: 'Take your time—no rush at all. Message me whenever you’re ready.',
+      hi: 'आराम से समय लीजिए—कोई जल्दी नहीं है। जब तैयार हों, संदेश भेजें।',
     },
   },
 ];

@@ -40,33 +40,31 @@ export function Header({
           </span>
         </button>
 
-        <div className="header-actions">
-          <div
-            className="language-switcher"
-            role="group"
-            aria-label={t.languageLabel}
+        <div
+          className="language-switcher"
+          role="group"
+          aria-label={t.languageLabel}
+        >
+          <span className="language-prefix">
+            <GlobeIcon className="icon icon-sm" />
+            <span className="sr-only">{t.languageLabel}</span>
+          </span>
+          <button
+            type="button"
+            className={`lang-btn ${locale === 'en' ? 'is-active' : ''}`}
+            aria-pressed={locale === 'en'}
+            onClick={() => onChangeLocale('en')}
           >
-            <span className="language-prefix">
-              <GlobeIcon className="icon icon-sm" />
-              <span className="sr-only">{t.languageLabel}</span>
-            </span>
-            <button
-              type="button"
-              className={`lang-btn ${locale === 'en' ? 'is-active' : ''}`}
-              aria-pressed={locale === 'en'}
-              onClick={() => onChangeLocale('en')}
-            >
-              {t.englishLabel}
-            </button>
-            <button
-              type="button"
-              className={`lang-btn ${locale === 'hi' ? 'is-active' : ''}`}
-              aria-pressed={locale === 'hi'}
-              onClick={() => onChangeLocale('hi')}
-            >
-              {t.hindiLabel}
-            </button>
-          </div>
+            {t.englishLabel}
+          </button>
+          <button
+            type="button"
+            className={`lang-btn ${locale === 'hi' ? 'is-active' : ''}`}
+            aria-pressed={locale === 'hi'}
+            onClick={() => onChangeLocale('hi')}
+          >
+            {t.hindiLabel}
+          </button>
         </div>
       </div>
 

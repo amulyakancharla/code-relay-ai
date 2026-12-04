@@ -1,26 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Translations } from '../data/translations';
-import type {
-  Locale,
-  SignCameraAdapter,
-  SignRecognitionResult,
-} from '../types/communication';
+import type { Locale, SignCameraAdapter } from '../types/communication';
 import {
   AlertIcon,
   ArrowLeftIcon,
   CameraIcon,
   CardsIcon,
-  EditIcon,
   KeyboardIcon,
   RefreshIcon,
-  ShieldIcon,
 } from './Icons';
 
 interface CameraSignDemoProps {
   locale: Locale;
   t: Translations;
   cameraAdapter: SignCameraAdapter;
-  onEditDraft: (text: string, promptId?: string) => void;
   onContinueWithText: () => void;
   onContinueWithPrompts: () => void;
   onBack: () => void;
@@ -28,20 +21,20 @@ interface CameraSignDemoProps {
 
 /**
  * Modular Sign Camera Demo component.
- * Accepts a `SignCameraAdapter` so teammates can later plug in live webcam
- * landmarks / ISL inference while keeping this calm, low-confidence fallback UX.
+ * Uses `SignCameraAdapter` so teammates can connect live ISL recognition later
+ * while preserving this direct, non-speculative fallback when uncertain.
  */
 export function CameraSignDemo({
   locale,
   t,
   cameraAdapter,
-  onEditDraft,
   onContinueWithText,
   onContinueWithPrompts,
   onBack,
 }: CameraSignDemoProps) {
-  const [status, setStatus] = useState<'idle' | 'scanning' | 'result'>('idle');
-  const [result, setResult] = useState<SignRecognitionResult | null>(null);
+  const [status, setStatus] = useState<'idle' | 'scanning' | 'uncertain'>(
+    'idle',
+  );
   const headingRef = useRef<HTMLHeadingElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
 
@@ -50,16 +43,15 @@ export function CameraSignDemo({
   }, []);
 
   useEffect(() => {
-    if (status === 'result') {
+    if (status === 'uncertain') {
       resultRef.current?.focus();
     }
   }, [status]);
 
   const handleRunDemo = async () => {
     setStatus('scanning');
-    const demoResult = await cameraAdapter.captureSignDemo(locale);
-    setResult(demoResult);
-    setStatus('result');
+    await cameraAdapter.captureSignDemo(locale);
+    setStatus('uncertain');
   };
 
   return (
@@ -69,7 +61,11 @@ export function CameraSignDemo({
     >
       <div className="panel">
         <div className="camera-top-row">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onBack}>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={onBack}
+          >
             <ArrowLeftIcon className="icon icon-sm" />
             <span>{t.camera.backButton}</span>
           </button>
@@ -88,11 +84,9 @@ export function CameraSignDemo({
         >
           {t.camera.heading}
         </h1>
-        <p className="view-subtitle">{t.camera.subheading}</p>
 
-        {/* Simulated viewfinder */}
         <div
-          className={`viewfinder ${status === 'scanning' ? 'is-scanning' : ''} ${status === 'result' ? 'is-uncertain' : ''}`}
+          className={`viewfinder ${status === 'scanning' ? 'is-scanning' : ''} ${status === 'uncertain' ? 'is-uncertain' : ''}`}
           role="region"
           aria-label={t.camera.viewfinderLabel}
         >
@@ -108,8 +102,14 @@ export function CameraSignDemo({
             focusable="false"
             className="viewfinder-graphic"
           >
-            {/* Calm silhouette & signing zone */}
-            <circle cx="90" cy="34" r="14" fill="#E8E2F8" stroke="#1E2146" strokeWidth="2.2" />
+            <circle
+              cx="90"
+              cy="34"
+              r="14"
+              fill="#E8E2F8"
+              stroke="#1E2146"
+              strokeWidth="2.2"
+            />
             <path
               d="M62 76c0-14 12.5-24 28-24s28 10 28 24"
               fill="#DDF4EC"
@@ -141,14 +141,12 @@ export function CameraSignDemo({
             />
           </svg>
 
-          <p className="viewfinder-caption">
-            {status === 'scanning'
-              ? t.camera.scanningLabel
-              : t.camera.viewfinderLabel}
-          </p>
-
-          {status === 'idle' && (
-            <p className="viewfinder-subcaption">{t.camera.idleHint}</p>
+          {status !== 'uncertain' && (
+            <p className="viewfinder-caption">
+              {status === 'scanning'
+                ? t.camera.scanningLabel
+                : t.camera.idleHint}
+            </p>
           )}
         </div>
 
@@ -159,7 +157,7 @@ export function CameraSignDemo({
             disabled={status === 'scanning'}
             onClick={handleRunDemo}
           >
-            {status === 'result' ? (
+            {status === 'uncertain' ? (
               <RefreshIcon className="icon" />
             ) : (
               <CameraIcon className="icon" />
@@ -167,7 +165,7 @@ export function CameraSignDemo({
             <span>
               {status === 'scanning'
                 ? t.camera.scanningLabel
-                : status === 'result'
+                : status === 'uncertain'
                   ? t.camera.retryDemoButton
                   : t.camera.startDemoButton}
             </span>
@@ -175,8 +173,7 @@ export function CameraSignDemo({
         </div>
       </div>
 
-      {/* Uncertain result & dignified fallback options */}
-      {status === 'result' && result && (
+      {status === 'uncertain' && (
         <div
           ref={resultRef}
           tabIndex={-1}
@@ -185,66 +182,17 @@ export function CameraSignDemo({
           aria-live="polite"
           aria-labelledby="uncertain-result-title"
         >
-          <div className="uncertain-header">
-            <span className="uncertain-badge">
-              <AlertIcon className="icon icon-sm" />
-              <span>{t.camera.confidenceLabel(result.confidencePercent)}</span>
-            </span>
-            <span className="status-pill status-pill--draft">
-              <ShieldIcon className="icon icon-sm" />
-              <span>{t.review.notSentBadge}</span>
-            </span>
+          <div className="uncertain-message-row">
+            <AlertIcon className="icon uncertain-icon" />
+            <h2 id="uncertain-result-title" className="uncertain-title">
+              {t.camera.uncertainMessage}
+            </h2>
           </div>
-
-          <h2 id="uncertain-result-title" className="uncertain-title">
-            {t.camera.uncertainTitle}
-          </h2>
-          <p className="uncertain-explanation">{result.explanation[locale]}</p>
-
-          <div className="candidates-box">
-            <p className="candidates-label">{t.camera.possibleMatchesLabel}</p>
-            <div className="candidate-list">
-              {result.candidates.map((candidate, index) => (
-                <button
-                  key={`${candidate.promptId ?? index}`}
-                  type="button"
-                  className="candidate-btn"
-                  onClick={() =>
-                    onEditDraft(candidate.label[locale], candidate.promptId)
-                  }
-                >
-                  <span className="candidate-main">
-                    <span className="candidate-text">
-                      “{candidate.label[locale]}”
-                    </span>
-                    <span className="candidate-score">
-                      ~{candidate.confidence}%
-                    </span>
-                  </span>
-                  <span className="candidate-action">
-                    <EditIcon className="icon icon-sm" />
-                    <span>{t.camera.useCandidatePrefix}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <p className="fallback-note">{t.camera.nothingSentNote}</p>
 
           <div className="fallback-actions">
             <button
               type="button"
               className="btn btn-primary"
-              onClick={onContinueWithText}
-            >
-              <KeyboardIcon className="icon" />
-              <span>{t.camera.typeOwnButton}</span>
-            </button>
-
-            <button
-              type="button"
-              className="btn btn-lavender"
               onClick={onContinueWithPrompts}
             >
               <CardsIcon className="icon" />
@@ -253,16 +201,11 @@ export function CameraSignDemo({
 
             <button
               type="button"
-              className="btn btn-secondary"
-              onClick={() =>
-                onEditDraft(
-                  result.tentativeText[locale],
-                  result.candidates[0]?.promptId,
-                )
-              }
+              className="btn btn-lavender"
+              onClick={onContinueWithText}
             >
-              <EditIcon className="icon" />
-              <span>{t.camera.editDraftButton}</span>
+              <KeyboardIcon className="icon" />
+              <span>{t.camera.typeOwnButton}</span>
             </button>
           </div>
         </div>

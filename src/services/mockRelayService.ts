@@ -81,12 +81,12 @@ function selectSimulatedReply(
     return VISUAL_PROMPTS[5].simulatedReply[locale];
   }
 
-  // 3. Calm, respectful general support-worker reply
+  // 3. Short, natural general support-worker reply
   if (locale === 'hi') {
-    return 'धन्यवाद, मैंने आपका संदेश पढ़ लिया है। हम यहीं लिखित रूप में आराम से बात जारी रख सकते हैं — कृपया बताएँ कि मैं अभी आपकी क्या मदद कर सकता/सकती हूँ।';
+    return 'ठीक है, बताने के लिए धन्यवाद। मैं आगे आपकी क्या मदद कर सकता/सकती हूँ?';
   }
 
-  return 'Thank you for sharing that. I have read your message carefully. We can continue right here in writing at your pace — please let me know how I can best support you next.';
+  return 'Got it—thank you for letting me know. How can I help you next?';
 }
 
 function prefersReducedMotion(): boolean {

@@ -5,10 +5,10 @@ Mobile-first visitor communication web app for Deaf visitors at a support centre
 ## Implemented Visitor Flow (`feat/visitor-flow`)
 
 1. **English / Hindi switching**: Instant interface toggle between English (`en`) and Hindi (`hi`).
-2. **Visual prompt cards & custom typing**: Large illustrated cards (including *"I’d like to speak with you alone"* and *"I need an interpreter."*) alongside a custom text composer.
-3. **Editable review screen**: Every prompt, typed message, or camera draft opens in an editable review view; nothing is sent until the visitor presses **Send message**.
-4. **In-memory message exchange**: Displays outgoing visitor messages alongside clearly labeled simulated support-worker replies.
-5. **Sign camera demo**: Demonstrates an uncertain low-confidence recognition result that never auto-sends and lets the visitor edit the tentative draft, type their own message, or switch to visual prompts.
+2. **Direct opening choices**: Immediate top-level access to **Quick messages**, **Type a message**, and **Sign camera · Demo**, featuring the private-conversation and interpreter cards plus a compact **More messages** section.
+3. **Editable review screen**: Single draft status (`Draft — not sent yet`), editable text field, and explicit **Send message** confirmation.
+4. **In-memory message exchange**: Outgoing visitor messages alongside short, natural support-worker replies marked with a single **Demo reply** label.
+5. **Sign camera demo**: Demonstrates an uncertain recognition state (*"We couldn’t recognize that sign. Nothing was sent."*) with direct fallback buttons for visual prompts and typing.
 
 ## Teammate Integration Points
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CameraSignDemo } from './components/CameraSignDemo';
-import { ComposeView } from './components/ComposeView';
+import { ComposeView, type ComposeMode } from './components/ComposeView';
 import { Header, type FlowStep } from './components/Header';
 import { MessageExchange } from './components/MessageExchange';
 import { ReviewView } from './components/ReviewView';
@@ -28,11 +28,14 @@ export function App({
 }: AppProps) {
   const [locale, setLocale] = useState<Locale>('en');
   const [step, setStep] = useState<FlowStep>('compose');
+  const [composeMode, setComposeMode] = useState<ComposeMode>('prompts');
   const [typedText, setTypedText] = useState('');
   const [draft, setDraft] = useState<DraftMessage | null>(null);
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
   const [isAwaitingReply, setIsAwaitingReply] = useState(false);
-  const [focusTarget, setFocusTarget] = useState<'none' | 'composer' | 'prompts'>('none');
+  const [focusTarget, setFocusTarget] = useState<
+    'none' | 'composer' | 'prompts'
+  >('none');
 
   // Prevents stale mock replies from appearing after a session reset
   const sessionEpochRef = useRef(0);
@@ -46,7 +49,7 @@ export function App({
   const handleChangeLocale = useCallback((nextLocale: Locale) => {
     setLocale(nextLocale);
 
-    // If visitor is reviewing an unedited visual prompt, seamlessly translate the draft
+    // Seamlessly translate an unedited visual prompt if switching languages on Review
     setDraft((currentDraft) => {
       if (!currentDraft?.promptId) return currentDraft;
       const matchedPrompt = VISUAL_PROMPTS.find(
@@ -93,16 +96,6 @@ export function App({
     setStep('review');
   }, [typedText]);
 
-  const handleEditCameraDraft = useCallback((text: string, promptId?: string) => {
-    setDraft({
-      text,
-      source: 'camera-draft',
-      promptId,
-      originalText: text,
-    });
-    setStep('review');
-  }, []);
-
   const handleSendDraft = useCallback(() => {
     if (!draft || !draft.text.trim()) return;
 
@@ -133,6 +126,7 @@ export function App({
     setDraft(null);
     setTypedText('');
     setIsAwaitingReply(false);
+    setComposeMode('prompts');
     setStep('compose');
     setFocusTarget('prompts');
   }, []);
@@ -155,7 +149,10 @@ export function App({
           messageCount={messages.length}
           onChangeLocale={handleChangeLocale}
           onOpenThread={() => setStep('exchange')}
-          onGoHome={() => setStep('compose')}
+          onGoHome={() => {
+            setStep('compose');
+            setComposeMode('prompts');
+          }}
         />
 
         <main id="main-content" className="app-main" tabIndex={-1}>
@@ -163,9 +160,11 @@ export function App({
             <ComposeView
               locale={locale}
               t={t}
+              composeMode={composeMode}
               typedText={typedText}
               focusTarget={focusTarget}
               onFocusHandled={handleFocusHandled}
+              onComposeModeChange={setComposeMode}
               onTypedTextChange={setTypedText}
               onSelectPrompt={handleSelectPrompt}
               onReviewTyped={handleReviewTyped}
@@ -177,18 +176,17 @@ export function App({
             <ReviewView
               t={t}
               draft={draft}
-              isSending={false}
               onDraftChange={(nextText) =>
                 setDraft((prev) => (prev ? { ...prev, text: nextText } : prev))
               }
               onBack={() => {
                 if (draft.source === 'typed') {
                   setTypedText(draft.text);
+                  setComposeMode('type');
                   setStep('compose');
                   setFocusTarget('composer');
-                } else if (draft.source === 'camera-draft') {
-                  setStep('camera');
                 } else {
+                  setComposeMode('prompts');
                   setStep('compose');
                   setFocusTarget('prompts');
                 }
@@ -203,10 +201,12 @@ export function App({
               messages={messages}
               isAwaitingReply={isAwaitingReply}
               onChoosePrompt={() => {
+                setComposeMode('prompts');
                 setStep('compose');
                 setFocusTarget('prompts');
               }}
               onTypeNew={() => {
+                setComposeMode('type');
                 setStep('compose');
                 setFocusTarget('composer');
               }}
@@ -220,12 +220,13 @@ export function App({
               locale={locale}
               t={t}
               cameraAdapter={cameraAdapter}
-              onEditDraft={handleEditCameraDraft}
               onContinueWithText={() => {
+                setComposeMode('type');
                 setStep('compose');
                 setFocusTarget('composer');
               }}
               onContinueWithPrompts={() => {
+                setComposeMode('prompts');
                 setStep('compose');
                 setFocusTarget('prompts');
               }}
