@@ -818,6 +818,45 @@ textarea {
   border-bottom-left-radius: 6px;
 }
 
+.bubble--incoming-visitor {
+  background: var(--lavender-100);
+  color: var(--indigo-900);
+  border: 1.5px solid var(--lavender-300);
+  border-bottom-left-radius: 6px;
+}
+
+/* Support Worker Desk (/worker) */
+.worker-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.demo-mode-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--mint-100);
+  border: 1px solid var(--mint-300);
+  color: var(--mint-700);
+  font-size: 0.82rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.worker-thread-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.worker-reply-input {
+  min-height: 96px;
+}
+
 .message-text {
   margin: 0;
   font-size: 1rem;
