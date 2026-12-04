@@ -1,11 +1,19 @@
 import { useEffect, useRef } from 'react';
 import type { Translations } from '../data/translations';
 import type { DraftMessage } from '../types/communication';
-import { ArrowLeftIcon, RefreshIcon, SendIcon, ShieldIcon } from './Icons';
+import {
+  AlertIcon,
+  ArrowLeftIcon,
+  RefreshIcon,
+  SendIcon,
+  ShieldIcon,
+} from './Icons';
 
 interface ReviewViewProps {
   t: Translations;
   draft: DraftMessage;
+  isSending: boolean;
+  hasSendError: boolean;
   onDraftChange: (text: string) => void;
   onBack: () => void;
   onSend: () => void;
@@ -14,6 +22,8 @@ interface ReviewViewProps {
 export function ReviewView({
   t,
   draft,
+  isSending,
+  hasSendError,
   onDraftChange,
   onBack,
   onSend,
@@ -32,9 +42,15 @@ export function ReviewView({
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
-    if (!trimmedLength) return;
+    if (!trimmedLength || isSending) return;
     onSend();
   };
+
+  const sendLabel = isSending
+    ? t.review.sendingButton
+    : hasSendError
+      ? t.review.retrySendButton
+      : t.review.sendButton;
 
   return (
     <section
@@ -52,6 +68,13 @@ export function ReviewView({
         {t.review.heading}
       </h1>
 
+      {hasSendError && (
+        <div className="send-error-banner" role="alert">
+          <AlertIcon className="icon send-error-icon" />
+          <p>{t.review.sendErrorMessage}</p>
+        </div>
+      )}
+
       <form onSubmit={handleSubmit} className="review-form">
         <label htmlFor="review-editor" className="field-label">
           {t.review.editorLabel}
@@ -63,6 +86,7 @@ export function ReviewView({
           className="text-input text-input--review"
           rows={5}
           value={draft.text}
+          disabled={isSending}
           onChange={(event) => onDraftChange(event.target.value)}
         />
 
@@ -71,6 +95,7 @@ export function ReviewView({
             <button
               type="button"
               className="helper-chip"
+              disabled={isSending}
               onClick={() => {
                 onDraftChange(draft.originalText ?? '');
                 textareaRef.current?.focus();
@@ -86,6 +111,7 @@ export function ReviewView({
           <button
             type="button"
             className="btn btn-secondary"
+            disabled={isSending}
             onClick={onBack}
           >
             <ArrowLeftIcon className="icon" />
@@ -95,10 +121,10 @@ export function ReviewView({
           <button
             type="submit"
             className="btn btn-primary btn-grow"
-            disabled={!trimmedLength}
+            disabled={!trimmedLength || isSending}
           >
             <SendIcon className="icon" />
-            <span>{t.review.sendButton}</span>
+            <span>{sendLabel}</span>
           </button>
         </div>
       </form>

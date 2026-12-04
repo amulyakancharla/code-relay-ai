@@ -32,12 +32,16 @@ export function App({
   const [typedText, setTypedText] = useState('');
   const [draft, setDraft] = useState<DraftMessage | null>(null);
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
-  const [isAwaitingReply, setIsAwaitingReply] = useState(false);
+  const [pendingReplyIds, setPendingReplyIds] = useState<string[]>([]);
+  const [isSending, setIsSending] = useState(false);
+  const [hasSendError, setHasSendError] = useState(false);
   const [focusTarget, setFocusTarget] = useState<
     'none' | 'composer' | 'prompts'
   >('none');
 
-  // Prevents stale mock replies from appearing after a session reset
+  // Synchronous double-tap lock preventing duplicate sends in the same event turn
+  const isSendingRef = useRef(false);
+  // Incremented on session reset so late replies or late failures are ignored
   const sessionEpochRef = useRef(0);
 
   const t = TRANSLATIONS[locale];
@@ -45,6 +49,15 @@ export function App({
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
+
+  // Release send lock whenever the user leaves Review (new draft opens cleanly)
+  useEffect(() => {
+    if (step !== 'review') {
+      isSendingRef.current = false;
+      setIsSending(false);
+      setHasSendError(false);
+    }
+  }, [step]);
 
   const handleChangeLocale = useCallback((nextLocale: Locale) => {
     setLocale(nextLocale);
@@ -75,6 +88,9 @@ export function App({
   const handleSelectPrompt = useCallback(
     (prompt: VisualPrompt) => {
       const promptText = prompt.message[locale];
+      isSendingRef.current = false;
+      setIsSending(false);
+      setHasSendError(false);
       setDraft({
         text: promptText,
         source: 'prompt',
@@ -89,6 +105,9 @@ export function App({
   const handleReviewTyped = useCallback(() => {
     const cleaned = typedText.trim();
     if (!cleaned) return;
+    isSendingRef.current = false;
+    setIsSending(false);
+    setHasSendError(false);
     setDraft({
       text: cleaned,
       source: 'typed',
@@ -96,36 +115,96 @@ export function App({
     setStep('review');
   }, [typedText]);
 
+  const handleReviewAgain = useCallback((failedMessage: ConversationMessage) => {
+    isSendingRef.current = false;
+    setIsSending(false);
+    setHasSendError(false);
+    setDraft({
+      text: failedMessage.text,
+      source: failedMessage.source ?? 'typed',
+      promptId: failedMessage.promptId,
+    });
+    setStep('review');
+  }, []);
+
   const handleSendDraft = useCallback(() => {
-    if (!draft || !draft.text.trim()) return;
+    if (isSendingRef.current || !draft || !draft.text.trim()) return;
+
+    isSendingRef.current = true;
+    setIsSending(true);
+    setHasSendError(false);
 
     const currentEpoch = sessionEpochRef.current;
-    const { outgoing, replyPromise } = relayAdapter.sendVisitorMessage({
-      text: draft.text,
-      locale,
-      source: draft.source,
-      promptId: draft.promptId,
-    });
+
+    let outgoing: ConversationMessage;
+    let replyPromise: Promise<ConversationMessage>;
+
+    try {
+      const result = relayAdapter.sendVisitorMessage({
+        text: draft.text,
+        locale,
+        source: draft.source,
+        promptId: draft.promptId,
+      });
+      outgoing = {
+        ...result.outgoing,
+        deliveryStatus: 'awaiting-reply',
+      };
+      replyPromise = result.replyPromise;
+    } catch {
+      // Immediate send failure: stay on Review, keep the full editable draft, let visitor retry
+      isSendingRef.current = false;
+      setIsSending(false);
+      setHasSendError(true);
+      return;
+    }
+
+    const outgoingId = outgoing.id;
 
     setMessages((prev) => [...prev, outgoing]);
+    setPendingReplyIds((prev) => [...prev, outgoingId]);
     setDraft(null);
     setTypedText('');
     setStep('exchange');
-    setIsAwaitingReply(true);
 
-    replyPromise.then((reply) => {
-      if (sessionEpochRef.current !== currentEpoch) return;
-      setMessages((prev) => [...prev, reply]);
-      setIsAwaitingReply(false);
-    });
+    replyPromise
+      .then((reply) => {
+        if (sessionEpochRef.current !== currentEpoch) return;
+
+        setPendingReplyIds((prev) => prev.filter((id) => id !== outgoingId));
+        setMessages((prev) => [
+          ...prev.map((msg) =>
+            msg.id === outgoingId
+              ? { ...msg, deliveryStatus: 'replied' as const }
+              : msg,
+          ),
+          reply,
+        ]);
+      })
+      .catch(() => {
+        if (sessionEpochRef.current !== currentEpoch) return;
+
+        // Keep outgoing message visible, stop its waiting indicator, and mark delivery unconfirmed
+        setPendingReplyIds((prev) => prev.filter((id) => id !== outgoingId));
+        setMessages((prev) =>
+          prev.map((msg) =>
+            msg.id === outgoingId
+              ? { ...msg, deliveryStatus: 'reply-failed' as const }
+              : msg,
+          ),
+        );
+      });
   }, [draft, locale, relayAdapter]);
 
   const handleResetSession = useCallback(() => {
     sessionEpochRef.current += 1;
+    isSendingRef.current = false;
+    setIsSending(false);
+    setHasSendError(false);
     setMessages([]);
+    setPendingReplyIds([]);
     setDraft(null);
     setTypedText('');
-    setIsAwaitingReply(false);
     setComposeMode('prompts');
     setStep('compose');
     setFocusTarget('prompts');
@@ -176,9 +255,11 @@ export function App({
             <ReviewView
               t={t}
               draft={draft}
-              onDraftChange={(nextText) =>
-                setDraft((prev) => (prev ? { ...prev, text: nextText } : prev))
-              }
+              isSending={isSending}
+              hasSendError={hasSendError}
+              onDraftChange={(nextText) => {
+                setDraft((prev) => (prev ? { ...prev, text: nextText } : prev));
+              }}
               onBack={() => {
                 if (draft.source === 'typed') {
                   setTypedText(draft.text);
@@ -199,7 +280,8 @@ export function App({
             <MessageExchange
               t={t}
               messages={messages}
-              isAwaitingReply={isAwaitingReply}
+              pendingReplyCount={pendingReplyIds.length}
+              onReviewAgain={handleReviewAgain}
               onChoosePrompt={() => {
                 setComposeMode('prompts');
                 setStep('compose');

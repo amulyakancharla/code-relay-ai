@@ -15,7 +15,7 @@ Mobile-first visitor communication web app for Deaf visitors at a support centre
 - **Message relay (`src/types/communication.ts` -> `SupportRelayAdapter`)**: Replace `src/services/mockRelayService.ts` with a real staff-desk API or WebSocket client and pass it to `<App relayAdapter={...} />`.
 - **Sign recognition camera (`src/types/communication.ts` -> `SignCameraAdapter`)**: Replace `src/services/mockSignCameraService.ts` with live ISL / MediaPipe inference and pass it to `<App cameraAdapter={...} />`.
 
-## Local Development
+## Local Development & Previewing States
 
 ```bash
 npm install
@@ -23,3 +23,12 @@ npm run dev
 npm run build
 npm run preview
 ```
+
+Append `?relay=` to the preview URL to test send and reply failure states using `createMockRelayService`:
+
+- Normal reply (default): `/`
+- Immediate send failure (stays on Review with draft preserved): `/?relay=send-error`
+- Immediate send failure once, then succeeds on retry: `/?relay=send-error-once`
+- Failed reply after send starts (outgoing message stays visible, delivery unconfirmed): `/?relay=reply-error`
+- First reply fails, second reply succeeds (for multi-message testing): `/?relay=reply-error-once`
+- Slow reply (2.4s delay, for multi-message and session-reset testing): `/?relay=slow-reply`

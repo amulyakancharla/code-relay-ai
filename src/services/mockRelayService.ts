@@ -6,6 +6,21 @@ import type {
   SupportRelayAdapter,
 } from '../types/communication';
 
+export type MockRelayMode =
+  | 'normal'
+  | 'send-error'
+  | 'send-error-once'
+  | 'reply-error'
+  | 'reply-error-once'
+  | 'slow-reply';
+
+export interface MockRelayOptions {
+  mode?: MockRelayMode;
+  delayMs?: number;
+}
+
+let messageSequence = 0;
+
 function formatTime(locale: Locale): string {
   return new Intl.DateTimeFormat(locale === 'hi' ? 'hi-IN' : 'en-IN', {
     hour: 'numeric',
@@ -14,7 +29,8 @@ function formatTime(locale: Locale): string {
 }
 
 function generateId(prefix: string): string {
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  messageSequence += 1;
+  return `${prefix}-${Date.now()}-${messageSequence}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
 function selectSimulatedReply(
@@ -22,7 +38,6 @@ function selectSimulatedReply(
   locale: Locale,
   promptId?: string,
 ): string {
-  // 1. Direct match when visitor chose a known prompt (even if lightly edited)
   if (promptId) {
     const matched = VISUAL_PROMPTS.find((item) => item.id === promptId);
     if (matched) {
@@ -30,7 +45,6 @@ function selectSimulatedReply(
     }
   }
 
-  // 2. Keyword-aware empathetic reply for typed or camera-edited messages
   const normalized = text.toLowerCase();
 
   if (
@@ -81,7 +95,6 @@ function selectSimulatedReply(
     return VISUAL_PROMPTS[5].simulatedReply[locale];
   }
 
-  // 3. Short, natural general support-worker reply
   if (locale === 'hi') {
     return 'ठीक है, बताने के लिए धन्यवाद। मैं आगे आपकी क्या मदद कर सकता/सकती हूँ?';
   }
@@ -95,47 +108,112 @@ function prefersReducedMotion(): boolean {
 }
 
 /**
- * In-memory mock relay adapter.
- * Teammates can replace this file with an API/WebSocket client implementing
- * `SupportRelayAdapter` to connect the visitor desk to a live staff screen.
+ * Factory for mock `SupportRelayAdapter` instances supporting normal replies,
+ * immediate send failures, failed replies, and slow replies for testing/preview.
  */
-export const mockRelayService: SupportRelayAdapter = {
-  sendVisitorMessage({
-    text,
-    locale,
-    source,
-    promptId,
-  }: {
-    text: string;
-    locale: Locale;
-    source: MessageSource;
-    promptId?: string;
-  }) {
-    const outgoing: ConversationMessage = {
-      id: generateId('visitor'),
-      sender: 'visitor',
-      text: text.trim(),
-      timestamp: formatTime(locale),
+export function createMockRelayService(
+  options: MockRelayOptions = {},
+): SupportRelayAdapter {
+  const mode = options.mode ?? 'normal';
+  let attemptCount = 0;
+
+  return {
+    sendVisitorMessage({
+      text,
+      locale,
       source,
       promptId,
-      isSimulated: false,
-      locale,
-    };
+    }: {
+      text: string;
+      locale: Locale;
+      source: MessageSource;
+      promptId?: string;
+    }) {
+      attemptCount += 1;
 
-    const replyPromise = new Promise<ConversationMessage>((resolve) => {
-      const delayMs = prefersReducedMotion() ? 180 : 650;
-      window.setTimeout(() => {
-        resolve({
-          id: generateId('worker-demo'),
-          sender: 'support-worker',
-          text: selectSimulatedReply(text, locale, promptId),
-          timestamp: formatTime(locale),
-          isSimulated: true,
-          locale,
-        });
-      }, delayMs);
-    });
+      if (
+        mode === 'send-error' ||
+        (mode === 'send-error-once' && attemptCount === 1)
+      ) {
+        throw new Error('Mock immediate send failure');
+      }
 
-    return { outgoing, replyPromise };
-  },
-};
+      const outgoing: ConversationMessage = {
+        id: generateId('visitor'),
+        sender: 'visitor',
+        text: text.trim(),
+        timestamp: formatTime(locale),
+        source,
+        promptId,
+        isSimulated: false,
+        deliveryStatus: 'awaiting-reply',
+        locale,
+      };
+
+      const shouldFailReply =
+        mode === 'reply-error' ||
+        (mode === 'reply-error-once' && attemptCount === 1);
+
+      const defaultDelay =
+        mode === 'slow-reply'
+          ? 2400
+          : prefersReducedMotion()
+            ? 180
+            : 650;
+      const delayMs = options.delayMs ?? defaultDelay;
+
+      const replyPromise = new Promise<ConversationMessage>(
+        (resolve, reject) => {
+          window.setTimeout(() => {
+            if (shouldFailReply) {
+              reject(new Error('Mock reply delivery failure'));
+              return;
+            }
+
+            resolve({
+              id: generateId('worker-demo'),
+              sender: 'support-worker',
+              text: selectSimulatedReply(text, locale, promptId),
+              timestamp: formatTime(locale),
+              isSimulated: true,
+              locale,
+            });
+          }, delayMs);
+        },
+      );
+
+      return { outgoing, replyPromise };
+    },
+  };
+}
+
+/**
+ * Resolves a mock relay adapter from a preview URL query parameter (`?relay=`).
+ * Defaults to the standard normal mock relay when no query parameter is set.
+ */
+export function resolveMockRelayFromSearch(search: string): SupportRelayAdapter {
+  const relayParam = new URLSearchParams(search).get('relay');
+  switch (relayParam) {
+    case 'send-error':
+      return createMockRelayService({ mode: 'send-error' });
+    case 'send-error-once':
+      return createMockRelayService({ mode: 'send-error-once' });
+    case 'reply-error':
+      return createMockRelayService({ mode: 'reply-error' });
+    case 'reply-error-once':
+      return createMockRelayService({ mode: 'reply-error-once' });
+    case 'slow-reply':
+      return createMockRelayService({ mode: 'slow-reply' });
+    default:
+      return mockRelayService;
+  }
+}
+
+/**
+ * Default in-memory mock relay adapter.
+ * Teammates can replace this with a live API/WebSocket client implementing
+ * `SupportRelayAdapter` without touching UI components.
+ */
+export const mockRelayService: SupportRelayAdapter = createMockRelayService({
+  mode: 'normal',
+});

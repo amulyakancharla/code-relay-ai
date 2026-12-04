@@ -35,13 +35,19 @@ export interface Translations {
     resetPrompt: string;
     backButton: string;
     sendButton: string;
+    sendingButton: string;
+    retrySendButton: string;
+    sendErrorMessage: string;
   };
   exchange: {
     heading: string;
     youLabel: string;
     workerLabel: string;
     demoReplyLabel: string;
-    typingNotice: string;
+    waitingIndicator: (pendingCount: number) => string;
+    messageWaitingLabel: string;
+    replyFailedStatus: string;
+    reviewAgainButton: string;
     quickMessagesButton: string;
     typeMessageButton: string;
     cameraButton: string;
@@ -100,13 +106,24 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       resetPrompt: 'Reset message',
       backButton: 'Back',
       sendButton: 'Send message',
+      sendingButton: 'Sending…',
+      retrySendButton: 'Try sending again',
+      sendErrorMessage:
+        'Message couldn’t be sent right now. Your draft is still here—please try again.',
     },
     exchange: {
       heading: 'Conversation',
       youLabel: 'You',
       workerLabel: 'Support Worker',
       demoReplyLabel: 'Demo reply',
-      typingNotice: 'Support worker is replying…',
+      waitingIndicator: (pendingCount) =>
+        pendingCount > 1
+          ? `Waiting for ${pendingCount} support worker replies…`
+          : 'Waiting for support worker reply…',
+      messageWaitingLabel: 'Waiting for reply…',
+      replyFailedStatus:
+        'No reply received. Delivery couldn’t be confirmed—nothing was resent automatically.',
+      reviewAgainButton: 'Review to send again',
       quickMessagesButton: 'Quick messages',
       typeMessageButton: 'Type a message',
       cameraButton: 'Sign camera · Demo',
@@ -163,13 +180,24 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       resetPrompt: 'मूल संदेश वापस लाएँ',
       backButton: 'वापस',
       sendButton: 'संदेश भेजें',
+      sendingButton: 'भेजा जा रहा है…',
+      retrySendButton: 'फिर से भेजें',
+      sendErrorMessage:
+        'यह संदेश अभी भेजा नहीं जा सका। आपका ड्राफ़्ट यहाँ सुरक्षित है—कृपया फिर से प्रयास करें।',
     },
     exchange: {
       heading: 'बातचीत',
       youLabel: 'आप',
       workerLabel: 'सहायता कर्मी',
       demoReplyLabel: 'डेमो उत्तर',
-      typingNotice: 'सहायता कर्मी उत्तर लिख रहे हैं…',
+      waitingIndicator: (pendingCount) =>
+        pendingCount > 1
+          ? `${pendingCount} उत्तरों की प्रतीक्षा है…`
+          : 'सहायता कर्मी के उत्तर की प्रतीक्षा है…',
+      messageWaitingLabel: 'उत्तर की प्रतीक्षा है…',
+      replyFailedStatus:
+        'कोई उत्तर नहीं मिला। संदेश पहुँचने की पुष्टि नहीं हो सकी—अपने आप दोबारा नहीं भेजा गया।',
+      reviewAgainButton: 'दोबारा भेजने के लिए जाँचें',
       quickMessagesButton: 'त्वरित संदेश',
       typeMessageButton: 'संदेश लिखें',
       cameraButton: 'साइन कैमरा · डेमो',

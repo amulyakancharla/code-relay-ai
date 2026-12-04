@@ -2,6 +2,11 @@ export type Locale = 'en' | 'hi';
 
 export type MessageSource = 'prompt' | 'typed' | 'camera-draft';
 
+export type MessageDeliveryStatus =
+  | 'awaiting-reply'
+  | 'replied'
+  | 'reply-failed';
+
 export type IllustrationId =
   | 'speak-alone'
   | 'interpreter'
@@ -42,6 +47,8 @@ export interface ConversationMessage {
   promptId?: string;
   /** Clearly marks mock/demo replies so visitors always know when responses are simulated. */
   isSimulated?: boolean;
+  /** Tracks per-message waiting/failure state for outgoing visitor messages. */
+  deliveryStatus?: MessageDeliveryStatus;
   locale: Locale;
 }
 

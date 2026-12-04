@@ -684,6 +684,28 @@ textarea {
   display: flex;
 }
 
+.send-error-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--danger-100);
+  border: 1.5px solid #e4a3b0;
+  color: var(--danger-700);
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1.48;
+}
+
+.send-error-banner p {
+  margin: 0;
+}
+
+.send-error-icon {
+  margin-top: 2px;
+}
+
 .helper-chip {
   display: inline-flex;
   align-items: center;
@@ -816,6 +838,62 @@ textarea {
   padding: 2px 9px;
   font-size: 0.74rem;
   font-weight: 800;
+}
+
+.message-status-inline {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--indigo-600);
+  padding: 2px 4px 0;
+}
+
+.reply-failed-card {
+  margin-top: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 100%;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--amber-100);
+  border: 1.5px solid var(--amber-300);
+  color: var(--amber-800);
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.reply-failed-text-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+}
+
+.reply-failed-icon {
+  margin-top: 2px;
+}
+
+.reply-failed-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--amber-300);
+  background: var(--ivory-surface);
+  color: var(--indigo-900);
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color var(--motion-fast), border-color var(--motion-fast);
+}
+
+.reply-failed-action:hover {
+  background: var(--lavender-100);
+  border-color: var(--lavender-700);
+  color: var(--lavender-700);
 }
 
 .typing-indicator {

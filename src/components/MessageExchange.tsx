@@ -2,8 +2,10 @@ import { useEffect, useRef } from 'react';
 import type { Translations } from '../data/translations';
 import type { ConversationMessage } from '../types/communication';
 import {
+  AlertIcon,
   CameraIcon,
   CardsIcon,
+  EditIcon,
   KeyboardIcon,
   RefreshIcon,
   SparkleIcon,
@@ -12,7 +14,8 @@ import {
 interface MessageExchangeProps {
   t: Translations;
   messages: ConversationMessage[];
-  isAwaitingReply: boolean;
+  pendingReplyCount: number;
+  onReviewAgain: (message: ConversationMessage) => void;
   onChoosePrompt: () => void;
   onTypeNew: () => void;
   onOpenCameraDemo: () => void;
@@ -27,7 +30,8 @@ interface MessageExchangeProps {
 export function MessageExchange({
   t,
   messages,
-  isAwaitingReply,
+  pendingReplyCount,
+  onReviewAgain,
   onChoosePrompt,
   onTypeNew,
   onOpenCameraDemo,
@@ -45,7 +49,11 @@ export function MessageExchange({
       behavior: 'smooth',
       block: 'nearest',
     });
-  }, [messages.length, isAwaitingReply]);
+  }, [messages, pendingReplyCount]);
+
+  const visitorMessagesCount = messages.filter(
+    (m) => m.sender === 'visitor',
+  ).length;
 
   return (
     <section className="view-stack fade-in" aria-labelledby="exchange-heading">
@@ -76,7 +84,7 @@ export function MessageExchange({
           className="thread-log"
           role="log"
           aria-live="polite"
-          aria-relevant="additions"
+          aria-relevant="additions text"
           aria-label={t.exchange.heading}
         >
           {messages.length === 0 ? (
@@ -85,6 +93,13 @@ export function MessageExchange({
             <ol className="message-list">
               {messages.map((msg) => {
                 const isVisitor = msg.sender === 'visitor';
+                const isFailed =
+                  isVisitor && msg.deliveryStatus === 'reply-failed';
+                const isWaiting =
+                  isVisitor &&
+                  msg.deliveryStatus === 'awaiting-reply' &&
+                  visitorMessagesCount > 1;
+
                 return (
                   <li
                     key={msg.id}
@@ -111,20 +126,43 @@ export function MessageExchange({
 
                       <p className="message-text">{msg.text}</p>
                     </div>
+
+                    {isWaiting && (
+                      <span className="message-status-inline">
+                        {t.exchange.messageWaitingLabel}
+                      </span>
+                    )}
+
+                    {isFailed && (
+                      <div className="reply-failed-card" role="status">
+                        <div className="reply-failed-text-row">
+                          <AlertIcon className="icon icon-sm reply-failed-icon" />
+                          <span>{t.exchange.replyFailedStatus}</span>
+                        </div>
+                        <button
+                          type="button"
+                          className="reply-failed-action"
+                          onClick={() => onReviewAgain(msg)}
+                        >
+                          <EditIcon className="icon icon-sm" />
+                          <span>{t.exchange.reviewAgainButton}</span>
+                        </button>
+                      </div>
+                    )}
                   </li>
                 );
               })}
             </ol>
           )}
 
-          {isAwaitingReply && (
+          {pendingReplyCount > 0 && (
             <div className="typing-indicator" role="status">
               <span className="typing-dots" aria-hidden="true">
                 <span />
                 <span />
                 <span />
               </span>
-              <span>{t.exchange.typingNotice}</span>
+              <span>{t.exchange.waitingIndicator(pendingReplyCount)}</span>
             </div>
           )}
 
