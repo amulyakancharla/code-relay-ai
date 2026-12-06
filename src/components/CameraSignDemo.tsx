@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
+import {
+  DrawingUtils,
+  FilesetResolver,
+  HandLandmarker,
+} from '@mediapipe/tasks-vision';
+
 import type { Translations } from '../data/translations';
 import type { Locale, SignCameraAdapter } from '../types/communication';
+
 import {
   AlertIcon,
   ArrowLeftIcon,
@@ -27,27 +34,34 @@ export function CameraSignDemo({
   onContinueWithPrompts,
   onBack,
 }: CameraSignDemoProps) {
-  // This status belongs to Shaurya's existing simulated recognition demo.
+  // This controls Shaurya's existing simulated recognition demo.
   const [status, setStatus] = useState<'idle' | 'scanning' | 'uncertain'>(
     'idle',
   );
 
-  // These states manage the real camera preview we're adding.
+  // These states control the real camera preview.
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraStarting, setCameraStarting] = useState(false);
   const [cameraError, setCameraError] = useState('');
 
+  // This state describes the hand-tracking model.
+  const [trackingStatus, setTrackingStatus] = useState<
+    'idle' | 'loading' | 'ready' | 'error'
+  >('idle');
+
   const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const requestIdRef = useRef(0);
 
   const headingRef = useRef<HTMLHeadingElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
 
+  // Focus the heading when this screen opens.
+  // Release the camera when the user leaves the screen.
   useEffect(() => {
     headingRef.current?.focus();
 
-    // When the user leaves this screen, release the camera.
     return () => {
       requestIdRef.current += 1;
       streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -61,12 +75,150 @@ export function CameraSignDemo({
     }
   }, [status]);
 
+  // Load MediaPipe and draw landmarks while the camera is active.
+  useEffect(() => {
+    if (!cameraActive) {
+      return;
+    }
+
+    let cancelled = false;
+    let animationFrameId = 0;
+    let handLandmarker: HandLandmarker | null = null;
+    let lastVideoTime = -1;
+
+    const startHandTracking = async () => {
+      setTrackingStatus('loading');
+
+      try {
+        // Load the runtime that matches the installed MediaPipe version.
+        const vision = await FilesetResolver.forVisionTasks(
+          'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm',
+        );
+
+        if (cancelled) return;
+
+        const createdLandmarker = await HandLandmarker.createFromOptions(
+          vision,
+          {
+            baseOptions: {
+              modelAssetPath:
+                'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+            },
+            runningMode: 'VIDEO',
+            numHands: 2,
+          },
+        );
+
+        if (cancelled) {
+          createdLandmarker.close();
+          return;
+        }
+
+        handLandmarker = createdLandmarker;
+        setTrackingStatus('ready');
+
+        const drawFrame = () => {
+          if (cancelled || !handLandmarker) return;
+
+          const video = videoRef.current;
+          const canvas = canvasRef.current;
+
+          if (!video || !canvas) {
+            animationFrameId = requestAnimationFrame(drawFrame);
+            return;
+          }
+
+          const context = canvas.getContext('2d');
+
+          if (!context) {
+            setTrackingStatus('error');
+            return;
+          }
+
+          if (
+            video.readyState >= 2 &&
+            video.videoWidth > 0 &&
+            video.videoHeight > 0
+          ) {
+            if (
+              canvas.width !== video.videoWidth ||
+              canvas.height !== video.videoHeight
+            ) {
+              canvas.width = video.videoWidth;
+              canvas.height = video.videoHeight;
+            }
+
+            // Only process a frame once.
+            if (video.currentTime !== lastVideoTime) {
+              lastVideoTime = video.currentTime;
+
+              try {
+                const result = handLandmarker.detectForVideo(
+                  video,
+                  performance.now(),
+                );
+
+                context.clearRect(0, 0, canvas.width, canvas.height);
+
+                const drawingUtils = new DrawingUtils(context);
+
+                for (const landmarks of result.landmarks) {
+                  drawingUtils.drawConnectors(
+                    landmarks,
+                    HandLandmarker.HAND_CONNECTIONS,
+                    { color: '#8B5CF6', lineWidth: 3 },
+                  );
+
+                  drawingUtils.drawLandmarks(landmarks, {
+                    color: '#19B99A',
+                    lineWidth: 1,
+                    radius: 4,
+                  });
+                }
+              } catch (error) {
+                console.error('Hand tracking failed:', error);
+                context.clearRect(0, 0, canvas.width, canvas.height);
+                setTrackingStatus('error');
+                return;
+              }
+            }
+          }
+
+          animationFrameId = requestAnimationFrame(drawFrame);
+        };
+
+        animationFrameId = requestAnimationFrame(drawFrame);
+      } catch (error) {
+        console.error('Could not load hand tracking:', error);
+
+        if (!cancelled) {
+          setTrackingStatus('error');
+        }
+      }
+    };
+
+    void startHandTracking();
+
+    // Stop the drawing loop and free the model when the camera stops
+    // or the user leaves this screen.
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(animationFrameId);
+      handLandmarker?.close();
+
+      const canvas = canvasRef.current;
+      const context = canvas?.getContext('2d');
+
+      if (canvas && context) {
+        context.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    };
+  }, [cameraActive]);
+
   const startCamera = async () => {
     setCameraError('');
     setCameraStarting(true);
 
-    // Helps us discard a camera request if the user leaves the screen
-    // before the browser permission prompt is answered.
     const requestId = ++requestIdRef.current;
 
     try {
@@ -79,8 +231,7 @@ export function CameraSignDemo({
         audio: false,
       });
 
-      // If the screen was closed while permission was pending,
-      // immediately release the camera.
+      // If the screen closed while permission was pending, release the camera.
       if (requestId !== requestIdRef.current || !videoRef.current) {
         stream.getTracks().forEach((track) => track.stop());
         return;
@@ -89,7 +240,9 @@ export function CameraSignDemo({
       streamRef.current = stream;
       videoRef.current.srcObject = stream;
       setCameraActive(true);
-    } catch {
+    } catch (error) {
+      console.error('Could not open camera:', error);
+
       if (requestId === requestIdRef.current) {
         setCameraError(
           locale === 'hi'
@@ -105,7 +258,6 @@ export function CameraSignDemo({
   };
 
   const stopCamera = () => {
-    // Also invalidates any camera request still waiting for permission.
     requestIdRef.current += 1;
 
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -117,6 +269,7 @@ export function CameraSignDemo({
 
     setCameraActive(false);
     setCameraStarting(false);
+    setTrackingStatus('idle');
   };
 
   const handleRunDemo = async () => {
@@ -156,30 +309,49 @@ export function CameraSignDemo({
           {t.camera.heading}
         </h1>
 
-        {/* Real webcam preview. This does not recognise signs yet. */}
         <div
           className="viewfinder"
           role="region"
-          aria-label={
-            locale === 'hi' ? 'कैमरा प्रीव्यू' : 'Camera preview'
-          }
+          aria-label={locale === 'hi' ? 'कैमरा प्रीव्यू' : 'Camera preview'}
         >
-          <video
-            ref={videoRef}
-            autoPlay
-            playsInline
-            muted
-            aria-label={
-              locale === 'hi' ? 'लाइव कैमरा वीडियो' : 'Live camera video'
-            }
+          <div
             style={{
+              position: 'relative',
               width: '100%',
-              maxHeight: '400px',
-              objectFit: 'contain',
-              borderRadius: '12px',
               display: cameraActive ? 'block' : 'none',
             }}
-          />
+          >
+            <video
+              ref={videoRef}
+              autoPlay
+              playsInline
+              muted
+              aria-label={
+                locale === 'hi'
+                  ? 'लाइव कैमरा वीडियो'
+                  : 'Live camera video'
+              }
+              style={{
+                display: 'block',
+                width: '100%',
+                height: 'auto',
+                borderRadius: '12px',
+              }}
+            />
+
+            <canvas
+              ref={canvasRef}
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: '100%',
+                height: '100%',
+                pointerEvents: 'none',
+              }}
+            />
+          </div>
 
           {!cameraActive && (
             <p className="viewfinder-caption">
@@ -216,13 +388,32 @@ export function CameraSignDemo({
           </button>
         </div>
 
+        {cameraActive && (
+          <p role={trackingStatus === 'error' ? 'alert' : 'status'}>
+            {trackingStatus === 'loading' &&
+              (locale === 'hi'
+                ? 'हाथ ट्रैकिंग लोड हो रही है…'
+                : 'Loading hand tracking…')}
+
+            {trackingStatus === 'ready' &&
+              (locale === 'hi'
+                ? 'हाथ ट्रैकिंग चालू है। अपने हाथ कैमरे के सामने रखें।'
+                : 'Hand tracking is ready. Hold your hands in front of the camera.')}
+
+            {trackingStatus === 'error' &&
+              (locale === 'hi'
+                ? 'हाथ ट्रैकिंग लोड नहीं हो सकी। इंटरनेट जाँचें और दोबारा कोशिश करें।'
+                : 'Hand tracking could not load. Check your internet connection and try again.')}
+          </p>
+        )}
+
         <p>
           {locale === 'hi'
-            ? 'यह केवल कैमरा प्रीव्यू है। अभी साइन पहचान चालू नहीं है।'
-            : 'This is only a camera preview. Sign recognition is not active yet.'}
+            ? 'यह हाथ ट्रैकिंग का प्रयोग है। अभी साइन पहचान चालू नहीं है।'
+            : 'This is a hand-tracking experiment. Sign recognition is not active yet.'}
         </p>
 
-        {/* Shaurya's existing simulated recognition flow. */}
+        {/* Existing simulated recognition flow. */}
         <div className="action-row">
           <button
             type="button"
