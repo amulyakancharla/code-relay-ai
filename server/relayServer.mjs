@@ -1,4 +1,10 @@
 import http from 'node:http';
+import {
+  WORKER_LOCALE,
+  describeTranslationSetup,
+  detectLocale,
+  translateMessage,
+} from './translation.mjs';
 
 const HOST = process.env.RELAY_HOST || '127.0.0.1';
 const PORT = Number(process.env.RELAY_PORT || 8787);
@@ -10,6 +16,7 @@ const PORT = Number(process.env.RELAY_PORT || 8787);
  *   messages: RelayMessage[],
  *   seenClientMessageIds: Map<string, RelayMessage>,
  *   subscribers: Set<http.ServerResponse>,
+ *   visitorLocale: 'en' | 'hi',   // language worker replies are translated into
  * }
  */
 const sessions = new Map();
@@ -30,6 +37,7 @@ function getOrCreateSession(sessionId) {
       messages: [],
       seenClientMessageIds: new Map(),
       subscribers: new Set(),
+      visitorLocale: 'en',
     });
   }
   return sessions.get(sessionId);
@@ -114,7 +122,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   const sessionMatch = pathname.match(
-    /^\/api\/sessions\/([^/]+)\/(messages|events)$/,
+    /^\/api\/sessions\/([^/]+)\/(messages|events|visitor-locale)$/,
   );
 
   if (!sessionMatch) {
@@ -173,6 +181,20 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // Visitor tells the relay which language they are reading in
+  if (req.method === 'POST' && resource === 'visitor-locale') {
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      sendJson(res, 400, { error: err.message });
+      return;
+    }
+    session.visitorLocale = body.locale === 'hi' ? 'hi' : 'en';
+    sendJson(res, 200, { ok: true, visitorLocale: session.visitorLocale });
+    return;
+  }
+
   // Store a confirmed visitor message or worker reply (idempotent by clientMessageId)
   if (req.method === 'POST' && resource === 'messages') {
     let body;
@@ -210,6 +232,27 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // Translate before storing. Visitor -> worker language; worker -> visitor language.
+    // translateMessage never throws: on failure the original text is still delivered.
+    const sourceLocale = detectLocale(text, locale);
+    if (sender === 'visitor') {
+      session.visitorLocale = sourceLocale;
+    }
+    const targetLocale =
+      sender === 'visitor' ? WORKER_LOCALE : session.visitorLocale;
+    const translation = await translateMessage(text, sourceLocale, targetLocale);
+
+    // A retry may have arrived while we were translating
+    if (clientMessageId && session.seenClientMessageIds.has(clientMessageId)) {
+      const existing = session.seenClientMessageIds.get(clientMessageId);
+      sendJson(res, 200, {
+        message: existing,
+        duplicate: true,
+        receiptAt: existing.receiptAt,
+      });
+      return;
+    }
+
     sequence += 1;
     const receiptAt = new Date().toISOString();
     const stored = {
@@ -219,7 +262,8 @@ const server = http.createServer(async (req, res) => {
       text,
       timestamp: formatTimestamp(locale),
       receiptAt,
-      locale,
+      locale: sourceLocale,
+      translation,
       source: typeof body.source === 'string' ? body.source : undefined,
       promptId: typeof body.promptId === 'string' ? body.promptId : undefined,
       isSimulated: false,
@@ -254,4 +298,5 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   console.log(`Project Unheard live relay listening on http://${HOST}:${PORT}`);
+  console.log(`Translation: ${describeTranslationSetup()}`);
 });

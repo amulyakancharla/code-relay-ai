@@ -37,3 +37,35 @@ Append `?relay=` to `/` (without `?session=`) to test mock send/reply failure st
 - Failed reply after send starts (outgoing message stays visible, delivery unconfirmed): `/?relay=reply-error`
 - First reply fails, second reply succeeds (for multi-message testing): `/?relay=reply-error-once`
 - Slow reply (2.4s delay, for multi-message and session-reset testing): `/?relay=slow-reply`
+
+## Translation (`feat/translation`)
+
+The live relay translates every message before delivering it:
+
+- **Visitor → worker:** the visitor's language (detected from the script typed, so Hindi typed in the English UI still works) → English.
+- **Worker → visitor:** English → the visitor's current interface language.
+- The **original text is always kept** and shown under the translation on both screens.
+
+Translation order (`server/translation.mjs`):
+
+1. **Phrasebook**: exact matches for the quick messages, the demo sentence `मुझे आपसे अकेले में बात करनी है।` and common worker replies. Works offline. *Hindi wording still needs a fluent reviewer.*
+2. **Machine translation**, chosen with `TRANSLATION_PROVIDER`:
+   - `mymemory` (default): free, no key, needs internet.
+   - `google`: set `GOOGLE_TRANSLATE_API_KEY`.
+   - `none`: phrasebook only.
+3. **Failure**: the message is still delivered with its original text, plus a clear "Translation unavailable" notice on both screens. Nothing is dropped or guessed.
+
+Labels shown: phrasebook → "Translated"; machine → "Automatic translation · may not be exact".
+
+### Demo the failure path
+
+```bash
+npm run relay:translation-fail   # every translation fails on purpose
+```
+
+### Test the main scenario
+
+1. `npm run relay` and `npm run dev`
+2. Visitor: `/?session=desk-1`, switch to हिन्दी, type `मुझे आपसे अकेले में बात करनी है।`, review, send
+3. Worker: `/worker?session=desk-1` shows "I need to speak with you alone." plus the Hindi original
+4. Worker replies `Would you like me to arrange a private conversation?` and the visitor sees it in Hindi
