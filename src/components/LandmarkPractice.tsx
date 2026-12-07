@@ -5,6 +5,17 @@ import {
   HandLandmarker,
 } from '@mediapipe/tasks-vision';
 
+import {
+  AlertIcon,
+  ArrowLeftIcon,
+  CameraIcon,
+  DownloadIcon,
+  ShieldIcon,
+  SparkleIcon,
+  UploadIcon,
+} from './Icons';
+import { BrandMark } from './PromptIllustration';
+
 type Point = {
   x: number;
   y: number;
@@ -32,6 +43,9 @@ type Prediction = {
   fistDistance: number;
   usableFrames: number;
 };
+
+type StatusTone = 'idle' | 'loading' | 'ready' | 'recording' | 'error';
+type ModelState = 'empty' | 'loaded' | 'error';
 
 const RECORDING_DURATION_MS = 3000;
 const PRACTICE_LABELS = ['practice-open', 'practice-fist'];
@@ -122,6 +136,7 @@ function isValidModel(value: unknown): value is PracticeModel {
 export function LandmarkPractice() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const labelInputRef = useRef<HTMLInputElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const landmarkerRef = useRef<HandLandmarker | null>(null);
   const animationRef = useRef<number | null>(null);
@@ -132,7 +147,9 @@ export function LandmarkPractice() {
   const recordingLabelRef = useRef('');
 
   const [label, setLabel] = useState('');
+  const [labelError, setLabelError] = useState(false);
   const [status, setStatus] = useState('Camera is off.');
+  const [statusTone, setStatusTone] = useState<StatusTone>('idle');
   const [cameraActive, setCameraActive] = useState(false);
   const [starting, setStarting] = useState(false);
   const [recording, setRecording] = useState(false);
@@ -142,8 +159,15 @@ export function LandmarkPractice() {
   );
 
   const [model, setModel] = useState<PracticeModel | null>(null);
+  const [selectedModelName, setSelectedModelName] = useState('');
+  const [modelState, setModelState] = useState<ModelState>('empty');
   const [modelStatus, setModelStatus] = useState('No practice model loaded.');
   const [prediction, setPrediction] = useState<Prediction | null>(null);
+
+  useEffect(() => {
+    document.documentElement.lang = 'en';
+    document.title = 'Project Unheard — Camera practice';
+  }, []);
 
   const stopResources = () => {
     requestIdRef.current += 1;
@@ -187,11 +211,13 @@ export function LandmarkPractice() {
     setStarting(false);
     setRecording(false);
     setStatus('Camera is off. Any unfinished recording was discarded.');
+    setStatusTone('idle');
   };
 
   const startCamera = async () => {
     setStarting(true);
     setStatus('Opening camera and loading hand tracking…');
+    setStatusTone('loading');
 
     const requestId = ++requestIdRef.current;
 
@@ -237,6 +263,7 @@ export function LandmarkPractice() {
       landmarkerRef.current = landmarker;
       setCameraActive(true);
       setStatus('Ready! Hold your hands in front of the camera.');
+      setStatusTone('ready');
 
       let lastVideoTime = -1;
 
@@ -251,6 +278,7 @@ export function LandmarkPractice() {
 
         if (!context) {
           setStatus('Could not draw hand landmarks.');
+          setStatusTone('error');
           return;
         }
 
@@ -323,6 +351,7 @@ export function LandmarkPractice() {
                   setStatus(
                     `Recording complete: ${finished.frames.length} frames. You can now predict or download it.`,
                   );
+                  setStatusTone('ready');
                 }
               }
             } catch (error) {
@@ -332,6 +361,7 @@ export function LandmarkPractice() {
               setCameraActive(false);
               setRecording(false);
               setStatus('Hand tracking failed. Please restart the camera.');
+              setStatusTone('error');
               return;
             }
           }
@@ -352,6 +382,7 @@ export function LandmarkPractice() {
         setStatus(
           'Could not start the camera or load hand tracking. Check camera permission and internet, then try again.',
         );
+        setStatusTone('error');
       }
     } finally {
       if (requestId === requestIdRef.current) {
@@ -364,10 +395,14 @@ export function LandmarkPractice() {
     const cleanLabel = label.trim();
 
     if (!cleanLabel) {
+      setLabelError(true);
       setStatus('Please enter a label first. You can use "test".');
+      setStatusTone('error');
+      labelInputRef.current?.focus();
       return;
     }
 
+    setLabelError(false);
     recordingLabelRef.current = cleanLabel;
     recordingFramesRef.current = [];
     recordingStartRef.current = performance.now();
@@ -376,6 +411,7 @@ export function LandmarkPractice() {
     setPrediction(null);
     setRecording(true);
     setStatus('Recording for 3 seconds. Show your practice hand shape now!');
+    setStatusTone('recording');
   };
 
   const downloadRecording = () => {
@@ -403,9 +439,13 @@ export function LandmarkPractice() {
     setPrediction(null);
 
     if (!file) {
+      setSelectedModelName('');
+      setModelState('empty');
       setModelStatus('No practice model loaded.');
       return;
     }
+
+    setSelectedModelName(file.name);
 
     try {
       const parsed: unknown = JSON.parse(await file.text());
@@ -415,9 +455,11 @@ export function LandmarkPractice() {
       }
 
       setModel(parsed);
+      setModelState('loaded');
       setModelStatus(`Model loaded: ${file.name}`);
     } catch (error) {
       console.error('Could not load the practice model:', error);
+      setModelState('error');
       setModelStatus(
         'Could not load that file. Please select practice-model.json.',
       );
@@ -433,6 +475,7 @@ export function LandmarkPractice() {
 
     if (!result) {
       setStatus('No usable hand landmarks were found. Please record again.');
+      setStatusTone('error');
       return;
     }
 
@@ -454,192 +497,493 @@ export function LandmarkPractice() {
     });
   };
 
+  const framesWithHand = latestRecording
+    ? latestRecording.frames.filter((frame) => frame.hands.length > 0).length
+    : 0;
+
   return (
-    <main
-      style={{
-        maxWidth: '720px',
-        margin: '0 auto',
-        padding: '24px',
-        fontFamily: 'Arial, sans-serif',
-      }}
-    >
-      <h1>Hand Landmark Practice</h1>
+    <div className="app-shell">
+      <a className="skip-link" href="#practice-main">
+        Skip to main content
+      </a>
 
-      <p>
-        This is a hand-shape experiment. It does not recognise or translate
-        Indian Sign Language.
-      </p>
-
-      <p>
-        The model only compares an open hand with a fist. It may still choose
-        one of those labels for a different hand shape.
-      </p>
-
-      <p>
-        Camera video is used for the preview and is not saved in the recording.
-      </p>
-
-      <a href="/">← Back to Project Unheard</a>
-
-      <div style={{ marginTop: '24px' }}>
-        <h2>1. Load your practice model</h2>
-
-        <label htmlFor="model-file">Choose practice-model.json</label>
-
-        <input
-          id="model-file"
-          type="file"
-          accept=".json,application/json"
-          onChange={(event) => {
-            void loadModel(event.target.files?.[0]);
-          }}
-          style={{ display: 'block', marginTop: '8px' }}
-        />
-
-        <p role="status">{modelStatus}</p>
-      </div>
-
-      <h2>2. Start the camera</h2>
-
-      <div
-        style={{
-          position: 'relative',
-          width: '100%',
-          marginTop: '12px',
-          background: '#16162b',
-          borderRadius: '12px',
-          overflow: 'hidden',
-        }}
-      >
-        <video
-          ref={videoRef}
-          autoPlay
-          playsInline
-          muted
-          style={{
-            display: 'block',
-            width: '100%',
-            minHeight: '180px',
-          }}
-        />
-
-        <canvas
-          ref={canvasRef}
-          aria-hidden="true"
-          style={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            width: '100%',
-            height: '100%',
-            pointerEvents: 'none',
-          }}
-        />
-      </div>
-
-      <p role="status">{status}</p>
-
-      <button
-        type="button"
-        onClick={cameraActive ? stopCamera : startCamera}
-        disabled={starting}
-      >
-        {starting ? 'Starting…' : cameraActive ? 'Stop camera' : 'Start camera'}
-      </button>
-
-      <div style={{ marginTop: '24px' }}>
-        <h2>3. Make a new recording</h2>
-
-        <label htmlFor="practice-label">Recording label</label>
-
-        <input
-          id="practice-label"
-          value={label}
-          onChange={(event) => setLabel(event.target.value)}
-          placeholder='e.g. test'
-          disabled={recording}
-          style={{
-            display: 'block',
-            width: '100%',
-            padding: '10px',
-            marginTop: '6px',
-            marginBottom: '12px',
-          }}
-        />
-
-        <button
-          type="button"
-          onClick={startRecording}
-          disabled={!cameraActive || recording}
-        >
-          {recording ? 'Recording…' : 'Record 3 seconds'}
-        </button>
-      </div>
-
-      {latestRecording && (
-        <div style={{ marginTop: '24px' }}>
-          <h2>4. Check the result</h2>
-
-          <p>
-            Frames recorded: <strong>{latestRecording.frames.length}</strong>
-          </p>
-
-          <p>
-            Frames with at least one detected hand:{' '}
-            <strong>
-              {
-                latestRecording.frames.filter((frame) => frame.hands.length > 0)
-                  .length
-              }
-            </strong>
-          </p>
-
-          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              onClick={predictRecording}
-              disabled={!model}
-            >
-              Predict hand shape
-            </button>
-
-            <button type="button" onClick={downloadRecording}>
-              Download recording
-            </button>
-          </div>
-
-          {!model && <p>Load your practice model to enable prediction.</p>}
-
-          {prediction && (
-            <div
-              role="status"
-              style={{
-                marginTop: '16px',
-                padding: '16px',
-                background: '#eee8ff',
-                borderRadius: '12px',
-              }}
-            >
-              <h3>Practice prediction: {prediction.label}</h3>
-
-              <p>
-                Distance to open: {prediction.openDistance.toFixed(2)}
-              </p>
-
-              <p>
-                Distance to fist: {prediction.fistDistance.toFixed(2)}
-              </p>
-
-              <p>Usable frames: {prediction.usableFrames}</p>
-
-              <p>
-                The smaller distance is the closer match. This is not an ISL
-                translation or a reliable result.
-              </p>
+      <div className="app-frame app-frame--practice">
+        <header className="app-header">
+          <div className="header-top practice-header-top">
+            <div className="worker-brand">
+              <BrandMark />
+              <div className="brand-text">
+                <span className="brand-name">Project Unheard</span>
+                <span className="brand-subtitle">Camera practice</span>
+              </div>
             </div>
-          )}
-        </div>
-      )}
-    </main>
+
+            <a className="btn btn-ghost btn-sm practice-back-link" href="/">
+              <ArrowLeftIcon className="icon icon-sm" />
+              <span>Back to Unheard</span>
+            </a>
+          </div>
+        </header>
+
+        <main id="practice-main" className="app-main" tabIndex={-1}>
+          <div className="view-stack fade-in">
+            {/* Concise overview & expandable technical notes */}
+            <section
+              className="decision-card practice-intro-card"
+              aria-labelledby="practice-heading"
+            >
+              <div className="practice-intro-header">
+                <h1 id="practice-heading" className="view-title">
+                  Hand Landmark Practice
+                </h1>
+                <span className="demo-chip">
+                  <SparkleIcon className="icon icon-sm" />
+                  <span>Open hand vs. fist</span>
+                </span>
+              </div>
+
+              <p className="view-subtitle">
+                This practice experiment compares an open hand and a fist using
+                live hand landmarks. Indian Sign Language (ISL) recognition is
+                still pending.
+              </p>
+
+              <details className="practice-details">
+                <summary className="practice-details-summary">
+                  Technical notes &amp; privacy
+                </summary>
+                <div className="practice-details-body">
+                  <p>
+                    Camera video is used only for the on-device live preview and
+                    is not saved in recordings. Only 21 hand-landmark
+                    coordinates per frame are exported when you download a clip.
+                  </p>
+                  <p>
+                    Predictions average wrist-relative, hand-size-scaled 2D
+                    landmarks across usable frames and compare Euclidean
+                    distance to the <code>practice-open</code> and{' '}
+                    <code>practice-fist</code> centers in{' '}
+                    <code>practice-model.json</code>.
+                  </p>
+                  <p>
+                    Because the classifier only knows those two shapes, it may
+                    still assign one of those labels to a different hand shape.
+                    It does not recognise or translate ISL.
+                  </p>
+                </div>
+              </details>
+            </section>
+
+            {/* Primary workspace: camera preview prominent alongside model & recording controls */}
+            <div className="practice-grid">
+              {/* Camera preview panel — main visual focus */}
+              <section
+                className="panel practice-camera-panel"
+                aria-labelledby="camera-preview-heading"
+              >
+                <div className="practice-panel-header">
+                  <div className="practice-panel-title-row">
+                    <CameraIcon className="icon practice-panel-icon" />
+                    <h2
+                      id="camera-preview-heading"
+                      className="practice-panel-title"
+                    >
+                      Camera preview
+                    </h2>
+                  </div>
+
+                  {recording ? (
+                    <span className="practice-pill practice-pill--recording">
+                      <span
+                        className="practice-recording-dot"
+                        aria-hidden="true"
+                      />
+                      <span>Recording 3s</span>
+                    </span>
+                  ) : cameraActive ? (
+                    <span className="live-session-pill">
+                      <span className="live-dot" aria-hidden="true" />
+                      <span>Tracking active</span>
+                    </span>
+                  ) : starting ? (
+                    <span className="demo-chip">Starting…</span>
+                  ) : (
+                    <span className="practice-pill practice-pill--muted">
+                      Camera off
+                    </span>
+                  )}
+                </div>
+
+                <div
+                  className={`practice-viewport ${cameraActive ? 'is-active' : ''} ${recording ? 'is-recording' : ''}`}
+                >
+                  <video
+                    ref={videoRef}
+                    autoPlay
+                    playsInline
+                    muted
+                    aria-label="Live camera preview"
+                    className="practice-video"
+                  />
+
+                  <canvas
+                    ref={canvasRef}
+                    aria-hidden="true"
+                    className="practice-canvas"
+                  />
+
+                  {!cameraActive && (
+                    <div className="practice-viewport-placeholder">
+                      <div className="practice-viewport-icon-ring">
+                        <CameraIcon className="icon" />
+                      </div>
+                      <p className="practice-viewport-placeholder-title">
+                        {starting
+                          ? 'Starting camera and loading hand tracking…'
+                          : 'Camera preview is paused'}
+                      </p>
+                      <p className="practice-viewport-placeholder-sub">
+                        {starting
+                          ? 'Allow camera access if your browser asks.'
+                          : 'Start the camera below to preview live hand landmarks.'}
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                <div
+                  className={`practice-status-bar practice-status-bar--${statusTone}`}
+                  role={statusTone === 'error' ? 'alert' : 'status'}
+                >
+                  {statusTone === 'error' && (
+                    <AlertIcon className="icon icon-sm practice-status-icon" />
+                  )}
+                  <span>{status}</span>
+                </div>
+
+                <div className="action-row">
+                  <button
+                    type="button"
+                    className={`btn btn-grow ${cameraActive ? 'btn-secondary' : 'btn-primary'}`}
+                    onClick={cameraActive ? stopCamera : startCamera}
+                    disabled={starting}
+                  >
+                    <CameraIcon className="icon" />
+                    <span>
+                      {starting
+                        ? 'Starting…'
+                        : cameraActive
+                          ? 'Stop camera'
+                          : 'Start camera'}
+                    </span>
+                  </button>
+                </div>
+              </section>
+
+              {/* Side column: model upload & recording controls */}
+              <div className="practice-side-stack">
+              {/* Practice model upload panel */}
+              <section
+                className="panel practice-model-panel"
+                aria-labelledby="model-panel-heading"
+              >
+                <div className="practice-panel-header">
+                  <div className="practice-panel-title-row">
+                    <ShieldIcon className="icon practice-panel-icon" />
+                    <h2
+                      id="model-panel-heading"
+                      className="practice-panel-title"
+                    >
+                      Practice model
+                    </h2>
+                  </div>
+
+                  {modelState === 'loaded' ? (
+                    <span className="status-pill status-pill--draft">
+                      Loaded
+                    </span>
+                  ) : modelState === 'error' ? (
+                    <span className="practice-pill practice-pill--danger">
+                      Invalid file
+                    </span>
+                  ) : (
+                    <span className="practice-pill practice-pill--muted">
+                      Not loaded
+                    </span>
+                  )}
+                </div>
+
+                <div className="practice-upload-area">
+                  <input
+                    id="model-file"
+                    type="file"
+                    accept=".json,application/json"
+                    className="practice-file-input"
+                    onChange={(event) => {
+                      void loadModel(event.target.files?.[0]);
+                    }}
+                  />
+                  <label
+                    htmlFor="model-file"
+                    className="btn btn-lavender practice-file-trigger"
+                  >
+                    <UploadIcon className="icon" />
+                    <span>
+                      {model
+                        ? 'Replace practice-model.json'
+                        : 'Choose practice-model.json'}
+                    </span>
+                  </label>
+
+                  <div className="practice-file-meta">
+                    <span className="practice-file-meta-label">
+                      Selected file
+                    </span>
+                    <span
+                      className={`practice-file-name ${selectedModelName ? '' : 'is-empty'}`}
+                    >
+                      {selectedModelName || 'No file selected'}
+                    </span>
+                  </div>
+                </div>
+
+                <p
+                  className={`practice-model-status practice-model-status--${modelState}`}
+                  role={modelState === 'error' ? 'alert' : 'status'}
+                >
+                  {modelState === 'error' && (
+                    <AlertIcon className="icon icon-sm practice-status-icon" />
+                  )}
+                  <span>{modelStatus}</span>
+                </p>
+              </section>
+
+              {/* Recording controls panel */}
+              <section
+                className="panel practice-record-panel"
+                aria-labelledby="recording-panel-heading"
+              >
+                <div className="practice-panel-header">
+                  <h2
+                    id="recording-panel-heading"
+                    className="practice-panel-title"
+                  >
+                    Recording controls
+                  </h2>
+                  <span className="practice-pill practice-pill--muted">
+                    3s clip
+                  </span>
+                </div>
+
+                <div className="practice-form-group">
+                  <label htmlFor="practice-label" className="field-label">
+                    Recording label
+                  </label>
+
+                  <input
+                    id="practice-label"
+                    ref={labelInputRef}
+                    type="text"
+                    className="text-input practice-text-input"
+                    value={label}
+                    onChange={(event) => {
+                      setLabel(event.target.value);
+                      if (labelError && event.target.value.trim()) {
+                        setLabelError(false);
+                      }
+                    }}
+                    placeholder="e.g. test, practice-open, practice-fist"
+                    disabled={recording}
+                    aria-invalid={labelError}
+                    aria-describedby={
+                      labelError ? 'practice-label-error' : undefined
+                    }
+                  />
+
+                  {labelError && (
+                    <p
+                      id="practice-label-error"
+                      className="inline-error"
+                      role="alert"
+                    >
+                      Please enter a label first. You can use &ldquo;test&rdquo;.
+                    </p>
+                  )}
+                </div>
+
+                <div className="action-row">
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-grow"
+                    onClick={startRecording}
+                    disabled={!cameraActive || recording}
+                  >
+                    <span>
+                      {recording ? 'Recording…' : 'Record 3 seconds'}
+                    </span>
+                  </button>
+                </div>
+
+                {!cameraActive && (
+                  <p className="practice-helper-note">
+                    Start the camera to enable 3-second landmark recording.
+                  </p>
+                )}
+              </section>
+              </div>
+
+              {/* Results & prediction panel */}
+              <section
+                className="panel practice-results-panel"
+                aria-labelledby="results-panel-heading"
+              >
+                <div className="practice-panel-header">
+                  <div className="practice-panel-title-row">
+                    <SparkleIcon className="icon practice-panel-icon" />
+                    <h2
+                      id="results-panel-heading"
+                      className="practice-panel-title"
+                    >
+                      Results &amp; prediction
+                    </h2>
+                  </div>
+
+                  {latestRecording && (
+                    <span className="demo-chip">
+                      Label: {latestRecording.label}
+                    </span>
+                  )}
+                </div>
+
+                {!latestRecording ? (
+                  <div className="practice-empty-results">
+                    <p>
+                      No recording yet. Start the camera and record a 3-second
+                      sample to inspect detected hand frames, run a practice
+                      prediction, or download the landmark JSON.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="practice-results-content">
+                    <div className="practice-metrics-grid">
+                      <div className="practice-metric-card">
+                        <span className="practice-metric-label">
+                          Frames recorded
+                        </span>
+                        <strong className="practice-metric-value">
+                          {latestRecording.frames.length}
+                        </strong>
+                      </div>
+
+                      <div className="practice-metric-card practice-metric-card--mint">
+                        <span className="practice-metric-label">
+                          Frames with at least one detected hand
+                        </span>
+                        <strong className="practice-metric-value">
+                          {framesWithHand}
+                        </strong>
+                      </div>
+                    </div>
+
+                    <div className="practice-results-actions">
+                      <div className="practice-predict-group">
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          onClick={predictRecording}
+                          disabled={!model}
+                        >
+                          <SparkleIcon className="icon" />
+                          <span>Predict hand shape</span>
+                        </button>
+
+                        {!model && (
+                          <p className="practice-missing-model-note">
+                            <AlertIcon className="icon icon-sm practice-status-icon" />
+                            <span>
+                              Load your practice model to enable prediction.
+                            </span>
+                          </p>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        className="btn btn-lavender"
+                        onClick={downloadRecording}
+                      >
+                        <DownloadIcon className="icon" />
+                        <span>Download recording</span>
+                      </button>
+                    </div>
+
+                    {prediction && (
+                      <div
+                        role="status"
+                        className="practice-prediction-card fade-in"
+                      >
+                        <div className="practice-prediction-header">
+                          <h3 className="practice-prediction-title">
+                            Practice prediction
+                          </h3>
+                          <span className="practice-prediction-badge">
+                            {prediction.label}
+                          </span>
+                        </div>
+
+                        <div className="practice-distance-grid">
+                          <div
+                            className={`practice-distance-item ${prediction.label === 'practice-open' ? 'is-closest' : ''}`}
+                          >
+                            <span className="practice-distance-label">
+                              Distance to open
+                            </span>
+                            <strong className="practice-distance-value">
+                              {prediction.openDistance.toFixed(2)}
+                            </strong>
+                          </div>
+
+                          <div
+                            className={`practice-distance-item ${prediction.label === 'practice-fist' ? 'is-closest' : ''}`}
+                          >
+                            <span className="practice-distance-label">
+                              Distance to fist
+                            </span>
+                            <strong className="practice-distance-value">
+                              {prediction.fistDistance.toFixed(2)}
+                            </strong>
+                          </div>
+
+                          <div className="practice-distance-item">
+                            <span className="practice-distance-label">
+                              Usable frames
+                            </span>
+                            <strong className="practice-distance-value">
+                              {prediction.usableFrames}
+                            </strong>
+                          </div>
+                        </div>
+
+                        <p className="practice-prediction-caveat">
+                          The smaller distance is the closer match. This is not
+                          an ISL translation or a reliable result.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </section>
+            </div>
+          </div>
+        </main>
+
+        <footer className="app-footer">
+          <p>
+            Project Unheard · Camera practice · Experimental hand-shape
+            classifier (ISL recognition pending)
+          </p>
+        </footer>
+      </div>
+    </div>
   );
 }
