@@ -38,6 +38,7 @@ function getOrCreateSession(sessionId) {
       seenClientMessageIds: new Map(),
       subscribers: new Set(),
       visitorLocale: 'en',
+      visitorLocaleExplicit: false,
     });
   }
   return sessions.get(sessionId);
@@ -191,6 +192,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     session.visitorLocale = body.locale === 'hi' ? 'hi' : 'en';
+    session.visitorLocaleExplicit = true;
     sendJson(res, 200, { ok: true, visitorLocale: session.visitorLocale });
     return;
   }
@@ -235,7 +237,8 @@ const server = http.createServer(async (req, res) => {
     // Translate before storing. Visitor -> worker language; worker -> visitor language.
     // translateMessage never throws: on failure the original text is still delivered.
     const sourceLocale = detectLocale(text, locale);
-    if (sender === 'visitor') {
+    // Fallback only: the language chosen in the visitor's interface always wins
+    if (sender === 'visitor' && !session.visitorLocaleExplicit) {
       session.visitorLocale = sourceLocale;
     }
     const targetLocale =
