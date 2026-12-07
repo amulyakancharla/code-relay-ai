@@ -4,6 +4,8 @@ AI for Bharat · Web2 · Governance & Public Services
 
 Baseline: `feat/live-relay` at `994dafa`. The demo below uses a fictional support-centre visit. The event’s official Agent Card format and judging rubric still need to be checked against the submission portal.
 
+Prototype check on 7 December: the shared live-relay branch still uses simulated camera recognition and passes messages through unchanged. The separate `feat/isl-camera` branch builds and adds MediaPipe hand tracking and an open-hand versus fist practice classifier. The practice prediction does not open a visitor draft. The shared repository did not show a translation branch or pull request.
+
 ## Pitch deck draft
 
 | Slide | On-slide copy | Visual or speaker cue |
@@ -70,3 +72,19 @@ The production build passed. In a local two-tab Chromium run at the baseline com
 | Sakshi | Reviewed sign, uncertain result, and camera unavailable | A supported suggestion opens an editable draft. Uncertainty or unavailable camera leaves text and quick messages accessible. Neither path sends a message without confirmation. |
 | Shaurya and Aanya | Final two-tab rehearsal, including retry | Only confirmed text appears on the worker screen. The Hindi reply and original-text failure behavior match the test fixture. Camera fallback leaves the thread unchanged. A retry does not create a second copy. |
 | Aanya | Submission review | Capture the approved wording, reviewed signs, test evidence, and official rubric or Agent Card fields before recording and submitting. |
+
+## Aanya’s rehearsal and review checklist
+
+- [ ] **Wording.** Give the two lines in the wording table to a fluent Hindi speaker. Record approved wording or suggested edits. Ask whether the private request feels appropriate if someone is standing nearby.
+- [ ] **Sign review.** Get the label, intended meaning, and branch from Sakshi. Have a fluent ISL user or qualified interpreter check each candidate. Record which signs can be demonstrated, and keep any recordings private unless the reviewer agrees to share them.
+- [ ] **Dry run with Shaurya.** Play the visitor while Shaurya plays the worker. Follow the 90-second script in English. Show the draft before Send, the reply, and the simulated camera fallback. Keep this recording option ready.
+- [ ] **Retest after integration.** Use Amulya’s branch or PR to check the Hindi request and reply, then force a translation failure and check that the original is visible. Test a reviewed sign as an editable draft and verify that uncertainty returns to text or quick messages. Record results before including either integration in the pitch.
+- [ ] **Final submission.** Compare the Agent Card and deck with the official event template, confirm recording length, and add only outcomes the team can demonstrate.
+
+| Review or test | Result | Evidence to record |
+| --- | --- | --- |
+| Hindi wording | Pending reviewer feedback | Date and final approved lines |
+| ISL shortlist | Pending candidate list and review | Date, approved label and meaning, and recording permissions |
+| English exchange and simulated fallback | Passed local smoke checks; team rehearsal pending | Baseline commit and rehearsal date |
+| Hindi translation and original-text fallback | Pending integration | Branch or PR and pass/fail for each direction and failure |
+| Recognized sign to editable draft | Pending integration | Reviewed sign, branch or PR, and pass/fail |
