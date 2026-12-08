@@ -49,11 +49,11 @@ The live relay translates every message before delivering it:
 Translation order (`server/translation.mjs`):
 
 1. **Phrasebook**: exact matches for the quick messages, the demo sentence `मुझे आपसे अकेले में बात करनी है।` and common worker replies. Works offline. *Hindi wording still needs a fluent reviewer.*
-2. **Machine translation**, chosen with `TRANSLATION_PROVIDER`:
-   - `mymemory` (default): free, no key, needs internet.
-   - `google`: set `GOOGLE_TRANSLATE_API_KEY`.
-   - `none`: phrasebook only.
-3. **Failure**: the message is still delivered with its original text, plus a clear "Translation unavailable" notice on both screens. Nothing is dropped or guessed.
+2. **Machine translation: off by default.** No message leaves the machine unless you opt in explicitly:
+   - default: phrasebook only (offline). Anything else is delivered untranslated with a clear notice.
+   - `npm run relay:external-translation` (or `TRANSLATION_PROVIDER=mymemory`): free MyMemory API. **Sends message text to a third party**, and it can mistranslate (e.g. "room four" became "four rooms ahead"). Not for real visitors.
+   - `TRANSLATION_PROVIDER=google` + `GOOGLE_TRANSLATE_API_KEY`.
+3. **Failure**: the message is still delivered with its original text, plus a clear notice on both screens. The visitor's own message shows **both** "Received by desk" and "Not translated. The desk received only your original message". Nothing is dropped or guessed.
 
 Labels shown: phrasebook → "Translated"; machine → "Automatic translation · may not be exact".
 

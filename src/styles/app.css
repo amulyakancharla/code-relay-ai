@@ -1432,3 +1432,8 @@ textarea {
   flex-shrink: 0;
   margin-top: 2px;
 }
+
+.translation-tag--outgoing {
+  align-self: flex-end;
+  padding: 0 4px;
+}

@@ -181,6 +181,26 @@ export function MessageExchange({
                       </span>
                     )}
 
+                    {/* Translation status of the visitor's own message, separate from delivery */}
+                    {isVisitor && msg.translation?.status === 'failed' && (
+                      <div className="translation-failed-note" role="status">
+                        <AlertIcon className="icon icon-sm" />
+                        <span>{t.exchange.outgoingTranslationFailed}</span>
+                      </div>
+                    )}
+
+                    {isVisitor &&
+                      (msg.translation?.status === 'phrasebook' ||
+                        msg.translation?.status === 'machine') && (
+                        <span
+                          className={`translation-tag translation-tag--outgoing ${msg.translation.status === 'machine' ? 'translation-tag--machine' : ''}`}
+                        >
+                          {msg.translation.status === 'machine'
+                            ? t.exchange.outgoingMachineTag
+                            : t.exchange.outgoingTranslatedTag}
+                        </span>
+                      )}
+
                     {isWaiting && (
                       <span className="message-status-inline">
                         {t.exchange.messageWaitingLabel}

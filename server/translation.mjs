@@ -3,10 +3,12 @@
  *
  * Order of attempts for every message:
  *   1. Demo phrasebook (exact phrase match, instant, works offline).
- *   2. Machine translation provider (TRANSLATION_PROVIDER):
- *        - "mymemory" (default): free public API, no key needed.
+ *   2. Machine translation, ONLY if explicitly enabled. By default no message
+ *      ever leaves this machine. Opt in with TRANSLATION_PROVIDER or
+ *      --translation-provider=<name>:
+ *        - "none" (default): phrasebook only, fully offline.
+ *        - "mymemory": free public API, no key. Sends message text to a third party.
  *        - "google": Google Cloud Translation v2, needs GOOGLE_TRANSLATE_API_KEY.
- *        - "none": phrasebook only (fully offline).
  *   3. If everything fails, the message is still delivered with its
  *      original text and status "failed". Messages are never dropped.
  *
@@ -14,7 +16,14 @@
  * failure path can be shown on stage.
  */
 
-const PROVIDER = (process.env.TRANSLATION_PROVIDER || 'mymemory').toLowerCase();
+const providerFlag = process.argv
+  .find((arg) => arg.startsWith('--translation-provider='))
+  ?.split('=')[1];
+const PROVIDER = (
+  providerFlag ||
+  process.env.TRANSLATION_PROVIDER ||
+  'none'
+).toLowerCase();
 const GOOGLE_KEY = process.env.GOOGLE_TRANSLATE_API_KEY || '';
 const FORCE_FAIL =
   process.env.TRANSLATION_FORCE_FAIL === '1' ||
@@ -177,7 +186,11 @@ export async function translateMessage(text, sourceLocale, targetLocale) {
 
   const provider = MACHINE_PROVIDERS[PROVIDER];
   if (!provider) {
-    return { ...base, status: 'failed', error: 'No machine translation provider configured' };
+    return {
+      ...base,
+      status: 'failed',
+      error: 'Not in the phrasebook and external translation is off',
+    };
   }
 
   try {
@@ -191,6 +204,9 @@ export async function translateMessage(text, sourceLocale, targetLocale) {
 
 export function describeTranslationSetup() {
   if (FORCE_FAIL) return 'FORCED FAILURE (demo mode)';
+  if (!MACHINE_PROVIDERS[PROVIDER]) {
+    return 'phrasebook only (offline, no messages sent to external services)';
+  }
   if (PROVIDER === 'google' && !GOOGLE_KEY) return 'phrasebook + google (missing API key!)';
-  return `phrasebook + ${PROVIDER}`;
+  return `phrasebook + ${PROVIDER} (EXTERNAL: message text is sent to ${PROVIDER})`;
 }
